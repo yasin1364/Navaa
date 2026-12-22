@@ -1,0 +1,146 @@
+//! Headless renderer with deterministic demo counters. Excluded from Windows.
+use crate::{core::*, ui::*};
+pub fn save(path: &str, p: &tiny_skia::Pixmap) {
+    let f = std::fs::File::create(path).unwrap();
+    let mut enc = png::Encoder::new(f, p.width(), p.height());
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .unwrap()
+        .write_image_data(p.data())
+        .unwrap();
+}
+pub fn run() {
+    icon();
+    let mut m = Meter {
+        day: 20261222,
+        hour: 15,
+        active: vec![1],
+        valid: true,
+        rates: [24600000., 5320000.],
+        today: [3910000000, 913000000],
+        session: [1130000000, 274000000],
+        ..Meter::default()
+    };
+    m.links.push(Link {
+        name: "Ethernet".into(),
+        id: 1,
+        up: true,
+        ..Link::default()
+    });
+    for i in 0..60 {
+        let x = i as f64;
+        let pulse = |a: f64, b: f64| (-((x - a) / b).powi(2)).exp();
+        let d = 8.3
+            + 7. * pulse(6., 3.)
+            + 12. * pulse(14., 2.)
+            + 17. * pulse(19., 4.)
+            + 8. * pulse(31., 3.)
+            + 21. * pulse(39., 3.)
+            + 14. * pulse(44., 4.)
+            + 17. * pulse(55., 5.)
+            + (1.9 * x).sin()
+            + (0.8 * x).sin() * 2.;
+        let u = 2.3
+            + 3. * pulse(6., 3.)
+            + 5. * pulse(16., 3.)
+            + 3. * pulse(25., 3.)
+            + 5. * pulse(38., 4.)
+            + 3. * pulse(51., 5.)
+            + (1.3 * x).cos() * 0.7;
+        m.history.push_back([d * 1e6, u * 1e6]);
+    }
+    *m.history.back_mut().unwrap() = m.rates;
+    m.timer.elapsed = 734.;
+    m.timer.bytes = m.session;
+    m.timer.peak = [28750330., 7503000.];
+    for i in 0..=15 {
+        m.hours[i] = [
+            (i * 25714143 % 73350000) as u64,
+            (i * 3020013 % 13000000) as u64,
+        ];
+    }
+    let tcp = [
+        "Browser",
+        "Cloud sync",
+        "Music",
+        "Terminal",
+        "System",
+        "Chat",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, n)| (n.to_owned(), 2300 + i as u32, 12 - i as u32))
+    .collect::<Vec<_>>();
+    let mut ui = Interaction {
+        startup: true,
+        ..Interaction::default()
+    };
+    let mut v = Model {
+        meter: &m,
+        opt: Options::default(),
+        cpu: Some(18),
+        ram: Some(46),
+        page: 0,
+        tcp: &tcp,
+        tcp_page: 0,
+        settings: false,
+        adapters: &[(0, "Automatic".into()), (1, "Ethernet".into())],
+    };
+    v.opt.upload_first = true;
+    v.settings = true;
+    v.opt.lang = 7;
+    save("order-fa.png", &render(&v, &ui, 680, 594).pix);
+    v.opt.lang = 0;
+    save("order-en.png", &render(&v, &ui, 680, 594).pix);
+    save(
+        "upload-first.png",
+        &taskbar(&m, v.opt, [None, None], false, 54, 2.),
+    );
+    v.settings = false;
+    save("upload-live.png", &render(&v, &ui, 680, 594).pix);
+    v.opt.upload_first = false;
+    for i in 0..7 {
+        v.page = i.min(3);
+        v.settings = i >= 4;
+        ui.pref_page = i.saturating_sub(4);
+        if i == 0 {
+            save("preview.png", &render(&v, &ui, 1020, 891).pix);
+            save(
+                "taskbar.png",
+                &taskbar(&m, v.opt, [Some(17), Some(46)], false, 54, 2.),
+            );
+        }
+        v.opt.lang = 7;
+        save(&format!("samplefa{i}.png"), &render(&v, &ui, 680, 594).pix);
+        v.opt.lang = 0;
+        let c = render(&v, &ui, W as u32, H as u32);
+        save(&format!("sample{i}.png"), &c.pix);
+    }
+}
+fn icon() {
+    let sizes = [16u32, 20, 24, 32, 40, 48, 64, 128];
+    let mut header = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut images = Vec::new();
+    for n in sizes {
+        let mut c = Canvas::new(n, n, n as f32 / 32.);
+        c.logo(0., 0., 32.);
+        let mask = n.div_ceil(32) * 4 * n;
+        let len = 40 + n * n * 4 + mask;
+        header.extend([n as u8, n as u8, 0, 0, 1, 0, 32, 0]);
+        header.extend(len.to_le_bytes());
+        header.extend((6 + sizes.len() as u32 * 16 + images.len() as u32).to_le_bytes());
+        for d in [40, n, n * 2, 0x00200001, 0, n * n * 4, 0, 0, 0, 0] {
+            images.extend(d.to_le_bytes());
+        }
+        for row in c.pix.pixels().chunks_exact(n as usize).rev() {
+            for p in row {
+                let q = p.demultiply();
+                images.extend([q.blue(), q.green(), q.red(), q.alpha()]);
+            }
+        }
+        images.resize(images.len() + mask as usize, 0);
+    }
+    header.extend(images);
+    std::fs::write("navaa.ico", header).unwrap();
+}
