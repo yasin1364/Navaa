@@ -1,0 +1,16 @@
+/target/
+/dist/
+*.exe
+*.pdb
+*.ilk
+*.obj
+*.res
+/.vs/
+/.vscode/
+/.idea/
+/sample*.png
+/preview.png
+/taskbar.png
+/order-*.png
+/upload-first.png
+/upload-live.png

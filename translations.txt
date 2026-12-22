@@ -1,0 +1,81 @@
+lang|English|Français|Deutsch|简体中文|日本語|Русский|العربية|فارسی
+settings|Settings|Paramètres|Einstellungen|设置|設定|Настройки|الإعدادات|تنظیمات
+language|Language|Langue|Sprache|语言|言語|Язык|اللغة|زبان
+appearance|Appearance|Apparence|Darstellung|外观|外観|Оформление|المظهر|ظاهر
+network|Network and alerts|Réseau et alertes|Netzwerk und Warnungen|网络和提醒|ネットワークと通知|Сеть и оповещения|الشبكة والتنبيهات|شبکه و هشدارها
+font|Font|Police|Schriftart|字体|フォント|Шрифт|الخط|قلم
+size|Size|Taille|Größe|字号|サイズ|Размер|الحجم|اندازه
+weight|Weight|Graisse|Schriftstärke|粗细|太さ|Толщина|السماكة|ضخامت
+layout|Layout|Disposition|Anordnung|布局|配置|Вид|التخطيط|چیدمان
+theme|Theme|Thème|Design|主题|テーマ|Тема|السمة|پوسته
+digits|Decimals|Décimales|Dezimalstellen|小数位数|小数桁|Знаки после запятой|المنازل العشرية|اعشار سرعت
+adapter|Adapter|Carte réseau|Netzwerkadapter|网络适配器|アダプター|Адаптер|محوّل الشبكة|اتصال شبکه
+units|Units|Unités|Einheiten|单位|単位|Единицы|الوحدات|واحد سرعت
+refresh|Refresh|Actualisation|Aktualisierung|刷新间隔|更新間隔|Обновление|التحديث|به‌روزرسانی
+daily|Daily alert|Alerte par jour|Tageswarnung|每日提醒|日次通知|Лимит за день|تنبيه يومي|هشدار روزانه
+monthly|Monthly alert|Alerte par mois|Monatswarnung|每月提醒|月次通知|Лимит за месяц|تنبيه شهري|هشدار ماهانه
+smooth|Smoothing|Lissage|Glättung|平滑|平滑化|Сглаживание|تنعيم السرعة|میانگین‌گیری
+stats|Show CPU and RAM|Afficher CPU et RAM|CPU und RAM anzeigen|显示 CPU 和内存|CPU とメモリを表示|Показать ЦП и ОЗУ|عرض المعالج والذاكرة|نمایش پردازنده و حافظه
+panel|Rounded background|Fond arrondi|Abgerundeter Hintergrund|圆角背景|角丸の背景|Скруглённый фон|خلفية مستديرة|پس‌زمینهٔ گرد
+lock|Lock position|Verrouiller la position|Position sperren|锁定位置|位置を固定|Закрепить положение|تثبيت الموضع|قفل جابه‌جایی
+hidefull|Hide in full screen|Masquer en plein écran|Bei Vollbild ausblenden|全屏时隐藏|全画面時に非表示|Скрыть в полноэкранном режиме|إخفاء في وضع ملء الشاشة|مخفی شدن در تمام‌صفحه
+startwin|Start at sign-in|Lancer à la connexion|Bei Anmeldung starten|登录时启动|サインイン時に起動|Запуск при входе|التشغيل عند تسجيل الدخول|اجرا هنگام ورود به ویندوز
+home|Reset position|Recentrer sur la barre|Position zurücksetzen|重置位置|位置をリセット|Сбросить позицию|إعادة ضبط الموضع|بازنشانی موقعیت
+resetlook|Reset appearance|Style par défaut|Design zurücksetzen|恢复默认外观|外観をリセット|Сбросить вид|استعادة المظهر|ظاهر پیش‌فرض
+save|Save|Enregistrer|Speichern|保存|保存|Сохранить|حفظ|ذخیره
+cancel|Cancel|Annuler|Abbrechen|取消|キャンセル|Отмена|إلغاء|انصراف
+lightweight|Light|Fin|Leicht|细体|細字|Тонкий|خفيف|نازک
+regular|Regular|Normal|Normal|常规|標準|Обычный|عادي|معمولی
+semibold|Semibold|Demi-gras|Halbfett|半粗体|やや太字|Полужирный|شبه عريض|نیمه‌ضخیم
+single|One row|Une ligne|Eine Zeile|单行|1 行|Одна строка|صف واحد|تک‌ردیفه
+double|Two rows|Deux lignes|Zwei Zeilen|双行|2 行|Две строки|صفّان|دو‌ردیفه
+auto|Automatic|Automatique|Automatisch|自动|自動|Авто|تلقائي|خودکار
+dark|Dark|Sombre|Dunkel|深色|ダーク|Тёмная|داكن|تیره
+light|Light|Clair|Hell|浅色|ライト|Светлая|فاتح|روشن
+off|Off|Désactivé|Aus|关闭|オフ|Выкл.|متوقف|خاموش
+live|Live|En direct|Live|实时|リアルタイム|Сейчас|مباشر|زنده
+offline|Offline|Hors ligne|Offline|离线|オフライン|Нет сети|غير متصل|اتصال قطع است
+missing|Unavailable|Indisponible|Nicht verfügbar|不可用|利用不可|Недоступно|غير متاح|در دسترس نیست
+physical|Active physical adapters|Cartes physiques actives|Aktive physische Adapter|活动物理网卡|使用中の物理アダプター|Активные физические адаптеры|المحوّلات الفعلية النشطة|کارت‌های فیزیکی فعال
+down|Download|Réception|Download|下载|ダウンロード|Загрузка|التنزيل|دانلود
+up|Upload|Envoi|Upload|上传|アップロード|Отдача|الرفع|آپلود
+dashboard|Dashboard|Tableau de bord|Übersicht|仪表盘|ダッシュボード|Обзор|لوحة المعلومات|نمای کلی
+export|Export CSV|Exporter en CSV|CSV exportieren|导出 CSV|CSV 出力|Экспорт CSV|تصدير CSV|خروجی CSV
+left|Move left|Déplacer à gauche|Nach links|向左移动|左へ移動|Сдвинуть влево|تحريك لليسار|حرکت به چپ
+right|Move right|Déplacer à droite|Nach rechts|向右移动|右へ移動|Сдвинуть вправо|تحريك لليمين|حرکت به راست
+temporary|Hide for 10 seconds|Masquer pendant 10 s|10 Sekunden ausblenden|隐藏 10 秒|10 秒間非表示|Скрыть на 10 секунд|إخفاء لمدة ١٠ ثوانٍ|کنار رفتن برای ۱۰ ثانیه
+hide|Hide on taskbar|Masquer dans la barre|In Taskleiste ausblenden|在任务栏隐藏|タスクバーで非表示|Скрыть на панели задач|إخفاء من شريط المهام|پنهان کردن از نوار وظیفه
+show|Show on taskbar|Afficher dans la barre|In Taskleiste anzeigen|在任务栏显示|タスクバーに表示|Показать на панели задач|إظهار في شريط المهام|نمایش روی نوار وظیفه
+exit|Exit|Quitter|Beenden|退出|終了|Выход|خروج|خروج
+today|Today|Aujourd’hui|Heute|今天|今日|Сегодня|اليوم|امروز
+week|This week|Cette semaine|Diese Woche|本周|今週|Эта неделя|هذا الأسبوع|این هفته
+month|This month|Ce mois|Dieser Monat|本月|今月|Этот месяц|هذا الشهر|این ماه
+hour|This hour|Heure en cours|Diese Stunde|本小时|この1時間帯|Этот час|هذه الساعة|این ساعت
+session|Session|Session|Sitzung|本次运行|セッション|Сеанс|الجلسة|این نوبت
+total|Total|Total|Gesamt|总计|合計|Всего|المجموع|مجموع
+reports|Reports|Rapports|Berichte|报告|レポート|Отчёты|التقارير|گزارش‌ها
+timer|Stopwatch|Chronomètre|Stoppuhr|秒表|ストップウォッチ|Секундомер|مؤقت|زمان‌سنج
+tcp|Connections|Connexions|Verbindungen|连接|接続|Соединения|الاتصالات|اتصال‌ها
+peak|Peak|Pic|Spitze|峰值|最大|Пик|الذروة|اوج
+average|Average|Moyenne|Mittelwert|平均|平均|Среднее|المتوسط|میانگین
+start|Start|Démarrer|Start|开始|開始|Старт|بدء|شروع
+stop|Stop|Arrêter|Stopp|停止|停止|Стоп|إيقاف|توقف
+reset|Reset|Effacer|Zurücksetzen|重置|リセット|Сброс|تصفير|صفر کردن
+top|Always on top|Toujours visible|Immer im Vordergrund|窗口置顶|常に手前に表示|Поверх других окон|دائمًا في المقدمة|همیشه روی پنجره‌ها
+forecast|Month-end estimate|Estimation de fin de mois|Monatsprognose|预计月底用量|月末の予測|Прогноз на месяц|تقدير نهاية الشهر|برآورد پایان ماه
+app|App|Application|Anwendung|应用|アプリ|Приложение|التطبيق|برنامه
+established|Established TCP connections|Connexions TCP établies|Aktive TCP-Verbindungen|已建立的 TCP 连接|確立済みの TCP 接続|Активные TCP-соединения|اتصالات TCP القائمة|اتصال‌های برقرار TCP
+saveerr|Unable to save.|Échec de l’enregistrement.|Speichern fehlgeschlagen.|无法保存。|保存できません。|Не удалось сохранить.|تعذّر الحفظ.|ذخیره انجام نشد.
+uierr|Could not open the window.|Impossible d’ouvrir la fenêtre.|Fenster konnte nicht geöffnet werden.|无法打开窗口。|ウィンドウを開けません。|Не удалось открыть окно.|تعذّر فتح النافذة.|پنجره باز نشد.
+limit|Usage alert|Alerte de consommation|Datenwarnung|流量提醒|通信量の通知|Лимит трафика|تنبيه الاستخدام|هشدار مصرف
+click|Right-click for settings|Clic droit pour les paramètres|Rechtsklick für Einstellungen|右键打开设置|右クリックで設定|Настройки по правому щелчку|انقر بالزر الأيمن للإعدادات|راست‌کلیک برای تنظیمات
+closeapp|Close Navaa and retry.|Fermez Navaa et réessayez.|Navaa schließen und erneut versuchen.|请关闭 Navaa 并重试。|Navaa を閉じて再試行してください。|Закройте Navaa и повторите попытку.|أغلق Navaa وحاول مجددًا.|نوا را ببندید و دوباره تلاش کنید.
+badfolder|Choose a new, empty folder or the existing Navaa folder.|Choisissez un dossier vide ou le dossier actuel de Navaa.|Wählen Sie einen leeren Ordner oder den bisherigen Navaa-Ordner.|请选择一个空文件夹或现有的 Navaa 文件夹。|空のフォルダーか既存の Navaa フォルダーを選んでください。|Выберите пустую папку или текущую папку Navaa.|اختر مجلدًا فارغًا أو مجلد Navaa الحالي.|یک پوشهٔ خالی یا پوشهٔ فعلی نوا را انتخاب کنید.
+choose|Install Navaa in this folder?|Installer Navaa dans ce dossier ?|Navaa in diesem Ordner installieren?|在此文件夹安装 Navaa？|このフォルダーに Navaa をインストールしますか？|Установить Navaa в эту папку?|هل تريد تثبيت Navaa في هذا المجلد؟|نوا در این پوشه نصب شود؟
+now|Now|Maintenant|Jetzt|现在|現在|Сейчас|الآن|اکنون
+general|General|Général|Allgemein|常规|一般|Общие|عام|عمومی
+activity|Network activity|Activité réseau|Netzwerkaktivität|网络活动|ネットワーク動作|Активность сети|نشاط الشبكة|فعالیت شبکه
+empty|No active TCP connections|Aucune connexion TCP active|Keine aktiven TCP-Verbindungen|没有活动的 TCP 连接|アクティブな TCP 接続はありません|Нет активных TCP-соединений|لا توجد اتصالات TCP نشطة|اتصال TCP فعالی وجود ندارد
+back|Back|Retour|Zurück|返回|戻る|Назад|رجوع|بازگشت
+apply|Apply|Appliquer|Anwenden|应用|適用|Применить|تطبيق|اعمال
+upload_first|Upload first|Envoi en premier|Upload zuerst|优先显示上传|アップロードを先に表示|Сначала отдача|عرض الرفع أولًا|نمایش آپلود در ابتدا
