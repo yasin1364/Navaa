@@ -4,11 +4,18 @@ use windows_sys::Win32::{
     System::{Registry::*, SystemInformation::*},
 };
 
-const KEY: &str = r"Software\NavaaSpeed";
+pub(super) const KEY: &str = r"Software\NavaaSpeed";
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const ENTRY: &str = "NavaaSpeed";
-unsafe fn string(key: &str, name: &str) -> Option<String> {
-    let mut buf = vec![0u16; if name == "Recent" { 24576 } else { 2048 }];
+pub(super) unsafe fn string(key: &str, name: &str) -> Option<String> {
+    let mut buf = vec![
+        0u16;
+        if matches!(name, "Recent" | "WiFiUsage") {
+            24576
+        } else {
+            2048
+        }
+    ];
     let mut n = buf.len() as u32 * 2;
     if RegGetValueW(
         HKEY_CURRENT_USER,
@@ -25,7 +32,7 @@ unsafe fn string(key: &str, name: &str) -> Option<String> {
         None
     }
 }
-unsafe fn put(key: &str, name: &str, value: &str) -> bool {
+pub(super) unsafe fn put(key: &str, name: &str, value: &str) -> bool {
     let s = w(value);
     RegSetKeyValueW(
         HKEY_CURRENT_USER,
@@ -78,18 +85,23 @@ impl Options {
             .position(|&v| v == lang)
             .unwrap_or(0) as u32;
         }
+        if o.lang == 7 && !saved.contains("solar=") {
+            o.extra.solar = true;
+            o.extra.first = 5;
+        }
         o
     }
     pub unsafe fn save(&self) -> bool {
         put(KEY, "Display", &self.encode())
     }
 }
-pub(super) unsafe fn clock() -> (u32, usize) {
+pub(super) unsafe fn clock() -> (u32, usize, u16) {
     let mut t: SYSTEMTIME = zeroed();
     GetLocalTime(&mut t);
     (
         t.wYear as u32 * 10000 + t.wMonth as u32 * 100 + t.wDay as u32,
         t.wHour as usize,
+        t.wMinute,
     )
 }
 pub(super) unsafe fn day() -> u32 {
@@ -114,7 +126,11 @@ pub(super) unsafe fn restore() -> Meter {
     } else if saved > 0 && saved < m.day {
         recent = format!("{} {} {};{}", saved, totals[0], totals[1], recent);
     }
-    if saved / 100 == m.day / 100 {
+    let x = Options::load().extra;
+    m.reset_day = x.billing;
+    m.solar = x.solar;
+    m.first = x.first;
+    if crate::calendar::cycle(saved, m.reset_day, m.solar) == m.start() {
         let mut meta = data.split_whitespace().skip(4);
         m.month_alert = meta.next().and_then(|v| v.parse().ok()).unwrap_or_default();
         if saved == m.day {
@@ -178,12 +194,15 @@ pub(super) unsafe fn links() -> Vec<Link> {
                 name
             },
             up: a.OperStatus == IfOperStatusUp,
-            hardware: bits & 1 != 0 && a.Type != IF_TYPE_TUNNEL,
+            hardware: bits & 1 != 0
+                && a.Type != IF_TYPE_TUNNEL
+                && a.Type != 23
+                && !tunnel_name(&format!("{} {}", utf16(&a.Alias), utf16(&a.Description))),
             preferred: false,
             bytes: [a.InOctets, a.OutOctets],
         });
     }
-    if !items.iter().any(|l| l.hardware && l.up) {
+    {
         // Local route lookup only. The documentation-only destination receives no packets.
         let mut best = 0;
         if GetBestInterface(u32::from_ne_bytes([192, 0, 2, 1]), &mut best) == 0 {
@@ -218,6 +237,16 @@ pub(super) unsafe fn ram() -> Option<u32> {
 // Local TCP snapshot only, grouped by owning process. Avoid collecting peer
 // addresses. No remote lookups or background connection log.
 pub(super) unsafe fn connections() -> Vec<(String, u32, u32)> {
+    scan_tcp(None, None)
+}
+pub(super) unsafe fn tcp_rows(hosts: &mut Vec<(u32, String)>) -> Vec<(String, u32, u32)> {
+    scan_tcp(Some(hosts), None)
+}
+type Flow = (u32, Vec<u32>, std::net::IpAddr, [u64; 2]);
+unsafe fn scan_tcp(
+    mut hosts: Option<&mut Vec<(u32, String)>>,
+    mut stats: Option<(&mut Vec<Flow>, &mut usize)>,
+) -> Vec<(String, u32, u32)> {
     use std::collections::BTreeMap;
     let mut counts = BTreeMap::<u32, u32>::new();
     for family in [2, 23] {
@@ -253,6 +282,32 @@ pub(super) unsafe fn connections() -> Vec<(String, u32, u32)> {
             };
             if status == 5 && pid != 0 {
                 *counts.entry(pid).or_default() += 1;
+                if let Some((out, denied)) = stats.as_mut() {
+                    match e_stats(family, r) {
+                        Ok(Some((ip, b))) => out.push((pid, r.to_vec(), ip, b)),
+                        Err(()) => **denied += 1,
+                        _ => (),
+                    }
+                }
+                if let Some(hosts) = hosts.as_mut() {
+                    let addr = if family == 2 {
+                        let a = std::ptr::read_unaligned(r.as_ptr().cast::<MIB_TCPROW_OWNER_PID>());
+                        format!(
+                            "{}:{}",
+                            std::net::Ipv4Addr::from(a.dwRemoteAddr.to_ne_bytes()),
+                            u16::from_be(a.dwRemotePort as u16)
+                        )
+                    } else {
+                        let a =
+                            std::ptr::read_unaligned(r.as_ptr().cast::<MIB_TCP6ROW_OWNER_PID>());
+                        format!(
+                            "[{}]:{}",
+                            std::net::Ipv6Addr::from(a.ucRemoteAddr),
+                            u16::from_be(a.dwRemotePort as u16)
+                        )
+                    };
+                    hosts.push((pid, addr));
+                }
             }
         }
     }
@@ -272,4 +327,87 @@ pub(super) unsafe fn connections() -> Vec<(String, u32, u32)> {
     }
     rows.sort_by_key(|r| std::cmp::Reverse(r.2));
     rows
+}
+pub(super) unsafe fn traffic() -> (Vec<crate::traffic::Sample>, usize) {
+    let mut rows = Vec::new();
+    let mut denied = 0;
+    let names = scan_tcp(None, Some((&mut rows, &mut denied)))
+        .into_iter()
+        .map(|(n, p, _)| (p, n))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    (
+        rows.into_iter()
+            .map(|(pid, k, ip, b)| {
+                let name = names
+                    .get(&pid)
+                    .filter(|n| n.as_str() != "—")
+                    .cloned()
+                    .unwrap_or_else(|| format!("PID {pid}"));
+                (name, k, ip, b)
+            })
+            .collect(),
+        denied,
+    )
+}
+unsafe fn e_stats(family: u32, r: &[u32]) -> Result<Option<(std::net::IpAddr, [u64; 2])>, ()> {
+    let mut rw: TCP_ESTATS_DATA_RW_v0 = zeroed();
+    let mut data: TCP_ESTATS_DATA_ROD_v0 = zeroed();
+    macro_rules! read {
+        ($row:expr,$get:ident,$set:ident) => {{
+            let result = $get(
+                &$row,
+                TcpConnectionEstatsData,
+                (&mut rw as *mut TCP_ESTATS_DATA_RW_v0).cast(),
+                0,
+                size_of_val(&rw) as u32,
+                null_mut(),
+                0,
+                0,
+                (&mut data as *mut TCP_ESTATS_DATA_ROD_v0).cast(),
+                0,
+                size_of_val(&data) as u32,
+            );
+            if result != 0 || rw.EnableCollection == 0 {
+                rw.EnableCollection = 1;
+                if $set(
+                    &$row,
+                    TcpConnectionEstatsData,
+                    (&rw as *const TCP_ESTATS_DATA_RW_v0).cast(),
+                    0,
+                    size_of_val(&rw) as u32,
+                    0,
+                ) != 0
+                {
+                    return Err(());
+                }
+                return Ok(None);
+            }
+        }};
+    }
+    let ip = if family == 2 {
+        let row = std::ptr::read_unaligned(r.as_ptr().cast::<MIB_TCPROW_LH>());
+        let addr = std::net::Ipv4Addr::from(row.dwRemoteAddr.to_ne_bytes());
+        if addr.is_loopback() {
+            return Ok(None);
+        }
+        read!(row, GetPerTcpConnectionEStats, SetPerTcpConnectionEStats);
+        std::net::IpAddr::V4(addr)
+    } else {
+        let a = std::ptr::read_unaligned(r.as_ptr().cast::<MIB_TCP6ROW_OWNER_PID>());
+        let ip = std::net::Ipv6Addr::from(a.ucRemoteAddr);
+        if ip.is_loopback() {
+            return Ok(None);
+        }
+        let mut row: MIB_TCP6ROW = zeroed();
+        row.State = 5;
+        row.LocalAddr.u.Byte = a.ucLocalAddr;
+        row.RemoteAddr.u.Byte = a.ucRemoteAddr;
+        row.dwLocalScopeId = a.dwLocalScopeId;
+        row.dwRemoteScopeId = a.dwRemoteScopeId;
+        row.dwLocalPort = a.dwLocalPort;
+        row.dwRemotePort = a.dwRemotePort;
+        read!(row, GetPerTcp6ConnectionEStats, SetPerTcp6ConnectionEStats);
+        std::net::IpAddr::V6(ip)
+    };
+    Ok(Some((ip, [data.DataBytesIn, data.DataBytesOut])))
 }

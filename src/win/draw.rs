@@ -2,6 +2,7 @@
 //! Per-pixel alpha preserves the actual taskbar material between the glyphs.
 use super::*;
 use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::UI::Accessibility::HIGHCONTRASTW;
 fn bgr(rgb: u32) -> u32 {
     rgb.swap_bytes() >> 8
 }
@@ -66,6 +67,7 @@ impl Surface {
         DeleteObject(brush);
     }
 }
+#[derive(Clone, Copy)]
 pub(super) struct Geometry {
     pub y: i32,
 
@@ -74,37 +76,96 @@ pub(super) struct Geometry {
     pub left: i32,
     pub right: i32,
     pub dpi: i32,
-    pub show: bool,
+    pub valid: bool,
+    pub full: usize,
 }
 unsafe fn rect(hwnd: HWND) -> Option<RECT> {
     let mut r = zeroed();
     (!hwnd.is_null() && GetWindowRect(hwnd, &mut r) != 0).then_some(r)
 }
-unsafe fn fullscreen(sw: i32, sh: i32, bar: HWND) -> bool {
+unsafe fn fullscreen(screen: RECT, bar: HWND) -> usize {
     let f = GetForegroundWindow();
     if f.is_null()
         || f == bar
         || f == GetDesktopWindow()
         || f == GetShellWindow()
         || IsIconic(f) != 0
+        || IsWindowVisible(f) == 0
     {
-        return false;
+        return 0;
     }
-    let Some(r) = rect(f) else { return false };
-    if r.left > 0 || r.top > 0 || r.right < sw || r.bottom < sh {
-        return false;
+    let Some(r) = rect(f) else { return 0 };
+    if r.left > screen.left
+        || r.top > screen.top
+        || r.right < screen.right
+        || r.bottom < screen.bottom
+    {
+        return 0;
     }
     let mut cls = [0u16; 128];
     GetClassNameW(f, cls.as_mut_ptr(), 128);
-    !matches!(
+    let shell = matches!(
         utf16(&cls).as_str(),
-        "Progman" | "WorkerW" | "Shell_TrayWnd" | "Windows.UI.Core.CoreWindow"
-    ) && ((GetWindowLongW(f, GWL_STYLE) as u32 & WS_CAPTION) == 0 || (r.top == 0 && r.bottom == sh))
+        "Progman"
+            | "WorkerW"
+            | "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "Windows.UI.Core.CoreWindow"
+            | "XamlExplorerHostIslandWindow"
+            | "TaskSwitcherWnd"
+            | "MultitaskingViewFrame"
+            | "NotifyIconOverflowWindow"
+    );
+    if shell
+        || GetWindowLongW(f, GWL_EXSTYLE) as u32 & (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) != 0
+        || GetWindowLongW(f, GWL_STYLE) as u32 & WS_CAPTION == WS_CAPTION
+    {
+        0
+    } else {
+        f as usize
+    }
+}
+
+unsafe extern "system" fn collect(mon: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+    let mut mi: MONITORINFO = zeroed();
+    mi.cbSize = size_of::<MONITORINFO>() as u32;
+    if GetMonitorInfoW(mon, &mut mi) != 0 {
+        (*(data as *mut Vec<(HMONITOR, RECT)>)).push((mon, mi.rcMonitor));
+    }
+    1
+}
+pub(super) unsafe fn screens() -> Vec<(HMONITOR, RECT)> {
+    let mut result: Vec<(HMONITOR, RECT)> = Vec::new();
+    EnumDisplayMonitors(
+        null_mut(),
+        null(),
+        Some(collect),
+        (&mut result as *mut Vec<_>) as isize,
+    );
+    result.sort_by_key(|(_, r)| (r.left != 0 || r.top != 0, r.left, r.top));
+    result
 }
 pub(super) unsafe fn geometry(o: &Options) -> Geometry {
-    let sw = GetSystemMetrics(SM_CXSCREEN);
-    let sh = GetSystemMetrics(SM_CYSCREEN);
-    let bar = FindWindowW(w("Shell_TrayWnd").as_ptr(), null());
+    let mut screen = RECT {
+        left: 0,
+        top: 0,
+        right: GetSystemMetrics(SM_CXSCREEN),
+        bottom: GetSystemMetrics(SM_CYSCREEN),
+    };
+    let mut bar = FindWindowW(w("Shell_TrayWnd").as_ptr(), null());
+    if o.extra.screen > 0 {
+        if let Some(&(mon, r)) = screens().get(o.extra.screen as usize) {
+            screen = r;
+            bar = null_mut();
+            let class = w("Shell_SecondaryTrayWnd");
+            loop {
+                bar = FindWindowExW(null_mut(), bar, class.as_ptr(), null());
+                if bar.is_null() || MonitorFromWindow(bar, MONITOR_DEFAULTTONULL) == mon {
+                    break;
+                }
+            }
+        }
+    }
     let dpi = if bar.is_null() {
         GetDpiForSystem()
     } else {
@@ -112,57 +173,128 @@ pub(super) unsafe fn geometry(o: &Options) -> Geometry {
     }
     .clamp(96, 768) as i32;
     let d = dpi as f64 / 96.;
-    let mut show = !(o.hide_full && fullscreen(sw, sh, bar));
-    let mut anchor = sw - (255. * d) as i32;
     let mut band = RECT {
-        left: 0,
-        right: sw,
-        top: sh - (42. * d) as i32,
-        bottom: sh,
+        top: screen.bottom - (42. * d) as i32,
+        ..screen
     };
-    if let Some(r) = rect(bar) {
-        let vertical = r.bottom - r.top > r.right - r.left;
-        if vertical {
-            // A two-line readout cannot fit inside a narrow vertical taskbar.
-            anchor = if r.left > sw / 2 { r.left - 4 } else { sw - 4 };
-            show &= r.right.min(sw) - r.left.max(0) > (6. * d) as i32;
-        } else {
-            band = r;
-            band.left = band.left.max(0);
-            band.right = band.right.min(sw);
-            show &= r.bottom.min(sh) - r.top.max(0) > (12. * d) as i32;
+    let mut anchor = screen.right - (255. * d) as i32;
+    let mut valid = false;
+    if let Some(r) = rect(bar).filter(|_| IsWindowVisible(bar) != 0) {
+        let w1 = r.right.min(screen.right) - r.left.max(screen.left);
+        let h1 = r.bottom.min(screen.bottom) - r.top.max(screen.top);
+        if w1 > h1
+            && w1 >= (screen.right - screen.left) / 2
+            && h1 >= (16. * d) as i32
+            && h1 < (screen.bottom - screen.top) / 2
+        {
+            valid = true;
+            band.top = r.top.max(screen.top);
+            band.bottom = r.bottom.min(screen.bottom);
             let tray = FindWindowExW(bar, null_mut(), w("TrayNotifyWnd").as_ptr(), null());
             if let Some(t) = rect(tray) {
-                if t.left > sw / 2 && t.left < sw - (20. * d) as i32 {
-                    anchor = t.left - (5. * d) as i32;
-                } else if t.right < sw / 2 {
-                    anchor = sw - (12. * d) as i32;
+                if t.left > (screen.left + screen.right) / 2
+                    && t.left < screen.right - (20. * d) as i32
+                {
+                    anchor = t.left - (5. * d) as i32
+                } else if t.right < (screen.left + screen.right) / 2 {
+                    anchor = screen.right - (12. * d) as i32
                 }
             }
+        } else if h1 > w1 && w1 >= (8. * d) as i32 && h1 >= (screen.bottom - screen.top) / 2 {
+            valid = true;
+            anchor = if r.left > (screen.left + screen.right) / 2 {
+                r.left - 4
+            } else {
+                screen.right - 4
+            };
         }
-        show &= IsWindowVisible(bar) != 0;
     }
     let height = if o.two {
-        ((o.size as f64 + 5.) * d).round() as i32 * 2
+        ((o.size as f64 + 5. + o.extra.gap as f64) * d).round() as i32 * 2
     } else {
         ((o.size as f64 + 15.) * d).round() as i32
     };
-    let height = height.min((band.bottom - band.top).max(16));
-    let y = (band.top + band.bottom - height) / 2;
+    let height = height.min((band.bottom - band.top).max(16)).max(1);
+    let mut y = (band.top + band.bottom - height) / 2;
+    if o.extra.free {
+        anchor = screen.right;
+        y = (screen.bottom - height + (o.extra.y as f64 * d).round() as i32)
+            .clamp(screen.top, (screen.bottom - height).max(screen.top));
+        valid = true;
+    }
     Geometry {
         anchor,
-        left: band.left,
-        right: band.right,
+        left: screen.left,
+        right: screen.right,
         y,
         height,
         dpi,
-        show,
+        valid,
+        full: if o.hide_full {
+            fullscreen(screen, bar)
+        } else {
+            0
+        },
     }
 }
 /// Draw on a 3x mask. Integrating coverage avoids colored subpixel fringes when
 /// the shell composites the translucent, non-activating taskbar window.
-pub(super) unsafe fn overlay(a: &App, g: &Geometry, o: &Options) {
-    if o.face == 3 {
+pub(super) unsafe fn overlay(hwnd: HWND, a: &App, g: &Geometry, o: &Options) {
+    let mut opt = *o;
+    let hub = &a.ui.desk.hub;
+    if hub.cfg.on(crate::center::QUALITY) {
+        if let Some([_, _, _, score]) = hub.q.iter().rev().find_map(|q| q.summary()) {
+            opt.extra.level = false;
+            opt.colors = [if score >= 80 {
+                0x4ddba3
+            } else if score >= 55 {
+                0xffbf58
+            } else {
+                0xff6678
+            }; 2];
+        }
+    }
+    for i in 0..2 {
+        if opt.extra.level {
+            let mb = a.meter.rates[i] / 1e6;
+            if mb >= opt.extra.high as f64 {
+                opt.colors[i] = opt.extra.high_color
+            } else if mb >= opt.extra.mid as f64 {
+                opt.colors[i] = opt.extra.medium_color
+            }
+        }
+    }
+    let mut contrast: HIGHCONTRASTW = zeroed();
+    contrast.cbSize = size_of::<HIGHCONTRASTW>() as u32;
+    if SystemParametersInfoW(
+        SPI_GETHIGHCONTRAST,
+        contrast.cbSize,
+        (&mut contrast as *mut HIGHCONTRASTW).cast(),
+        0,
+    ) != 0
+        && contrast.dwFlags & 1 != 0
+    {
+        opt.colors = [bgr(GetSysColor(COLOR_WINDOWTEXT)); 2];
+        opt.theme = if opt.colors[0] > 0x808080 { 1 } else { 2 };
+        opt.panel = true;
+        opt.extra.opacity = 100;
+    }
+    if opt.extra.cycle {
+        let show_gpu = a.epoch.elapsed().as_secs() / 5 % 2 == 1;
+        opt.extra.gpu = show_gpu;
+        opt.stats = !show_gpu;
+        opt.extra.cycle = false;
+    }
+    let o = &opt;
+    if a.meter.style != [0; 4]
+        || a.meter.added_width > 0
+        || o.face == 3
+        || o.extra.graph > 0
+        || o.extra.gpu
+        || o.extra.ping
+        || o.extra.wifi
+        || o.extra.arrows > 0
+    {
         let light = match o.theme {
             1 => false,
             2 => true,
@@ -189,7 +321,7 @@ pub(super) unsafe fn overlay(a: &App, g: &Geometry, o: &Options) {
                 p.swap(0, 2)
             }
             std::ptr::copy_nonoverlapping(pix.data().as_ptr(), c.data.cast(), pix.data().len());
-            present(a, g, &c, x);
+            present(hwnd, g, &c, x, o.extra.opacity);
         }
         return;
     }
@@ -291,7 +423,11 @@ pub(super) unsafe fn overlay(a: &App, g: &Geometry, o: &Options) {
         }
         let i = o.order()[i];
         let start = stats + dx * sector;
-        text(start + p(17), start + sector - p(8), &a.meter.display(i, o));
+        text(
+            start + p(17),
+            start + sector - p(8),
+            &ui::readout(&a.meter, i, o),
+        );
         let unit = (font_px as f64 / 11.).max(0.75);
         let direction = if i == 0 { 1. } else { -1. };
         let pts = [(0., -5.), (0., 5.), (-4., 1.), (0., 5.), (4., 1.)].map(|(u, v)| POINT {
@@ -368,18 +504,18 @@ pub(super) unsafe fn overlay(a: &App, g: &Geometry, o: &Options) {
             out[(y * width + xx) as usize] = pixel;
         }
     }
-    present(a, g, &c, x);
+    present(hwnd, g, &c, x, o.extra.opacity);
 }
-unsafe fn present(a: &App, g: &Geometry, c: &Surface, x: i32) {
+unsafe fn present(hwnd: HWND, g: &Geometry, c: &Surface, x: i32, opacity: u32) {
     let (width, h) = (c.w, c.h);
     let blend = BLENDFUNCTION {
         BlendOp: AC_SRC_OVER as u8,
         BlendFlags: 0,
-        SourceConstantAlpha: 255,
+        SourceConstantAlpha: (opacity * 255 / 100) as u8,
         AlphaFormat: AC_SRC_ALPHA as u8,
     };
     UpdateLayeredWindow(
-        a.hwnd,
+        hwnd,
         null_mut(),
         &POINT { x, y: g.y },
         &SIZE { cx: width, cy: h },
@@ -396,7 +532,10 @@ pub(super) unsafe fn dashboard(a: &mut App, dc: HDC) {
     if GetClientRect(a.dash, &mut r) == 0 || r.right < 1 || r.bottom < 1 || IsIconic(a.dash) != 0 {
         return;
     }
-    let (w, h) = (r.right, r.bottom);
+    let (dx, dy, w, h) = ui::viewport(r.right, r.bottom, a.ui.desk.hub.collapsed);
+    if dx != 0 || dy != 0 {
+        FillRect(dc, &r, GetStockObject(BLACK_BRUSH) as HBRUSH);
+    }
     let model = ui::Model {
         meter: &a.meter,
         opt: a.preview.unwrap_or(a.opt),
@@ -410,7 +549,20 @@ pub(super) unsafe fn dashboard(a: &mut App, dc: HDC) {
     };
     let mut c = ui::render(&model, &a.ui, w as u32, h as u32);
     a.ui.hits = c.hits;
-    for p in c.pix.data_mut().chunks_exact_mut(4) {
+    let cfg = &a.ui.desk.hub.cfg;
+    let light = cfg.theme == 1 || cfg.theme == 2 && a.light;
+    let glass = material(a.dash, cfg.backdrop, light);
+    let sidebar = if a.ui.desk.hub.collapsed { 56 } else { 192 };
+    let side = w * sidebar / ui::virtual_width(a.ui.desk.hub.collapsed);
+    for (i, p) in c.pix.data_mut().chunks_exact_mut(4).enumerate() {
+        let x = (i % w as usize) as i32;
+        if glass && (if c.rtl { x >= w - side } else { x < side }) {
+            let alpha = if cfg.backdrop == 2 { 162 } else { 194 };
+            for v in &mut p[..3] {
+                *v = (*v as u16 * alpha / 255) as u8;
+            }
+            p[3] = alpha as u8;
+        }
         p.swap(0, 2);
     }
     let mut bmi: BITMAPINFO = zeroed();
@@ -421,8 +573,8 @@ pub(super) unsafe fn dashboard(a: &mut App, dc: HDC) {
     bmi.bmiHeader.biBitCount = 32;
     StretchDIBits(
         dc,
-        0,
-        0,
+        dx,
+        dy,
         w,
         h,
         0,
@@ -434,4 +586,44 @@ pub(super) unsafe fn dashboard(a: &mut App, dc: HDC) {
         DIB_RGB_COLORS,
         SRCCOPY,
     );
+}
+
+// Request system materials only on a compatible compositor. Opaque by default on failure.
+unsafe fn material(hwnd: HWND, choice: u32, light: bool) -> bool {
+    use windows_sys::Win32::{Graphics::Dwm::*, UI::Controls::MARGINS};
+    thread_local! {static CACHE:std::cell::Cell<Option<(usize,u32,bool,bool)>>=const{std::cell::Cell::new(None)};}
+    CACHE.with(|c| {
+        let key = hwnd as usize;
+        if let Some((id, last, mode, ok)) = c.get() {
+            if id == key && last == choice && mode == light {
+                return ok;
+            }
+        }
+        let set = |k: i32, v: i32| {
+            DwmSetWindowAttribute(hwnd, k as u32, (&v as *const i32).cast(), 4) >= 0
+        };
+        set(DWMWA_USE_IMMERSIVE_DARK_MODE, i32::from(!light));
+        set(DWMWA_WINDOW_CORNER_PREFERENCE, 2);
+        let ok = set(
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            match choice {
+                1 => DWMSBT_MAINWINDOW,
+                2 => DWMSBT_TRANSIENTWINDOW,
+                _ => DWMSBT_NONE,
+            },
+        ) && choice != 0;
+        let n = if ok { -1 } else { 0 };
+        let active = DwmExtendFrameIntoClientArea(
+            hwnd,
+            &MARGINS {
+                cxLeftWidth: n,
+                cxRightWidth: n,
+                cyTopHeight: n,
+                cyBottomHeight: n,
+            },
+        ) >= 0
+            && ok;
+        c.set(Some((key, choice, light, active)));
+        active
+    })
 }

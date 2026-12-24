@@ -46,6 +46,27 @@ pub(super) unsafe fn show(owner: HWND) {
     {
         m.item(i + 3, t(key), false);
     }
+    m.item(35, t("dates"), false);
+    m.item(30, t("advanced"), false);
+    m.item(31, t("inspect"), false);
+    m.item(32, t("hosts"), false);
+    m.item(
+        33,
+        t(if state(|a| a.meter.paused) == Some(true) {
+            "continue"
+        } else {
+            "hold"
+        }),
+        false,
+    );
+    let updates = Popup::new();
+    updates.item(36, t("checknow"), false);
+    updates.item(37, t("auto_update"), o.extra.auto_update);
+    updates.item(34, t("updates"), false);
+    m.submenu(
+        &format!("{}  ·  {}", t("update_menu"), crate::release::CURRENT),
+        updates,
+    );
     m.sep();
     let sub = Popup::new();
     for (id, s, checked) in [
@@ -96,6 +117,22 @@ pub(super) unsafe fn show(owner: HWND) {
             }
         }
         23 => PostQuitMessage(0),
+        35 => dates::show(owner),
+        30 => tools::advanced(owner),
+        31 | 32 => tools::inspect(owner, id == 32),
+        33 => tools::pause(),
+        36 => updater::start(true),
+        37 => updater::toggle(),
+        34 => {
+            ShellExecuteW(
+                owner,
+                w("open").as_ptr(),
+                w("https://github.com/yasin1364/Navaa/releases").as_ptr(),
+                null(),
+                null(),
+                SW_SHOWNORMAL,
+            );
+        }
         _ => {
             let saved = state(|a| {
                 let old = a.opt;
@@ -107,6 +144,10 @@ pub(super) unsafe fn show(owner: HWND) {
                     15 => {
                         a.opt.offset = 0;
                         a.hidden = false;
+                        a.opt.extra.free = false;
+                        a.opt.extra.y = 0;
+                        a.opt.extra.screen = 0;
+                        a.temporarily_hidden = false;
                     }
                     16 => a.opt.offset = (old.offset - 10).max(-40000),
                     17 => a.opt.offset = (old.offset + 10).min(40000),
