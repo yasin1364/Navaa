@@ -14,12 +14,12 @@ ManifestSupportedOS all
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NavaaSpeed"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 Name "Navaa"
-OutFile "Navaa-1.3.1-Setup-x64.exe"
+OutFile "Navaa-1.8.0-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\Navaa"
-BrandingText "Navaa  •  1.3.1"
-VIProductVersion "1.3.1.0"
+BrandingText "Navaa  •  1.8.0"
+VIProductVersion "1.8.0.0"
 VIAddVersionKey "ProductName" "Navaa"
-VIAddVersionKey "FileVersion" "1.3.1"
+VIAddVersionKey "FileVersion" "1.8.0"
 VIAddVersionKey "FileDescription" "Navaa Setup"
 VIAddVersionKey "LegalCopyright" "Navaa contributors"
 !define MUI_ICON "navaa.ico"
@@ -189,14 +189,20 @@ Section "Navaa" App
   !insertmacro stopNavaa
   File "/oname=Navaa.exe" "${BIN}"
   File "Guide-fa.txt"
+  File "Phone-Link.cmd"
   File "Guide-en.txt"
   File "Notices.txt"
   File "LICENSE"
   WriteRegStr HKCU "Software\NavaaSpeed" "SetupLanguage" "$LANGUAGE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
+  ReadRegDWORD $2 HKCU "${UNKEY}" "DesktopLink"
+  ${If} $2 == 1
+    Delete "$DESKTOP\Navaa.lnk"
+    DeleteRegValue HKCU "${UNKEY}" "DesktopLink"
+  ${EndIf}
   CreateShortcut "$SMPROGRAMS\Navaa.lnk" "$INSTDIR\Navaa.exe"
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "Navaa"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.3.1"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "1.8.0"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\Navaa.exe"
   WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -212,16 +218,32 @@ Section "$(startwin)" AutoStart
   MessageBox MB_ICONEXCLAMATION|MB_OK "$(saveerr)" /SD IDOK
 SectionEnd
 
+Section /o "$(desktoplink)" DesktopLink
+  SetShellVarContext current
+  ClearErrors
+  CreateShortcut "$DESKTOP\Navaa.lnk" "$INSTDIR\Navaa.exe"
+  ${If} ${Errors}
+    MessageBox MB_ICONEXCLAMATION|MB_OK "$(saveerr)" /SD IDOK
+  ${Else}
+    WriteRegDWORD HKCU "${UNKEY}" "DesktopLink" 1
+  ${EndIf}
+SectionEnd
+
 Section "Uninstall"
   SetShellVarContext current
   SetRegView 64
   !insertmacro stopNavaa
   DeleteRegValue HKCU "${RUNKEY}" "NavaaSpeed"
   DeleteRegKey HKCU "Software\NavaaSpeed"
+  ReadRegDWORD $0 HKCU "${UNKEY}" "DesktopLink"
+  ${If} $0 == 1
+    Delete "$DESKTOP\Navaa.lnk"
+  ${EndIf}
   DeleteRegKey HKCU "${UNKEY}"
   Delete "$SMPROGRAMS\Navaa.lnk"
   Delete "$INSTDIR\Navaa.exe"
   Delete "$INSTDIR\Guide-fa.txt"
+  Delete "$INSTDIR\Phone-Link.cmd"
   Delete "$INSTDIR\Guide-en.txt"
   Delete "$INSTDIR\Notices.txt"
   Delete "$INSTDIR\LICENSE"
@@ -246,6 +268,10 @@ Function .onInit
   SetRegView 64
   ReadRegStr $0 HKCU "${UNKEY}" "DisplayVersion"
   ${If} $0 != ""
+    ReadRegDWORD $2 HKCU "${UNKEY}" "DesktopLink"
+    ${If} $2 == 1
+      !insertmacro SelectSection ${DesktopLink}
+    ${EndIf}
     ReadRegStr $1 HKCU "${RUNKEY}" "NavaaSpeed"
     ${If} $1 == ""
       !insertmacro UnselectSection ${AutoStart}

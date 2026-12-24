@@ -1,44 +1,22 @@
-<div align="center">
+# Navaa 1.8.0
 
+[Downloads](https://github.com/yasin1364/Navaa/releases) · [Changelog](CHANGELOG.md) · [91-task checklist](TASKS-fa.md) · [Android companion](https://github.com/yasin1364/Navaa-Android)
 
-# Navaa
+65 automated host tests passed. Real Windows and phone testing is pending.
 
-A lightweight, native network speed monitor for Windows, written in Rust.
+Optional ETW network metadata (no payload capture) tracks TCP and UDP per process with a sampled TCP fallback. Automatic physical adapter accounting separates recognized tunnels. The default IR prefix snapshot in src/ir.txt was derived from RIPE NCC delegated statistics (https://ftp.ripe.net/pub/stats/ripencc/delegated-ripencc-latest). Replace with carrier prefixes as explained in Guide-en.txt. Pricing is an estimate, with manual invoice reconciliation. This release adds RTL layout, selectable DWM effects and read-only USB pairing with Navaa Link via Phone-Link.cmd.
 
-![Dashboard](docs/images/dashboard.png)
+راهنمای استفاده در Guide-fa.txt قرار دارد.
 
-</div>
+A small native Rust utility for Windows taskbars. The default taskbar view shows download and upload in one row. The optional stacked layout supports CPU and RAM. The app runs without a console, browser engine, privileged helper, packet capture or external telemetry. The binary is unsigned.
 
-## Download
+## 1.7 data center
 
-Open the [Releases section](https://github.com/yasin1364/Navaa/releases/latest) and choose the latest Windows x64 installer or portable ZIP. The installers are unsigned. Windows desktop interaction and installation still need manual verification.
-
-## Features
-
-- Live download and upload rates in the Windows taskbar
-- Adjustable font, size, colors, one- or two-row layout, and traffic direction order
-- Live network activity graph, hourly/daily/weekly/monthly usage, and CSV export
-- Stopwatch for measuring transfers and a local TCP connections overview
-- Optional CPU and RAM readouts, usage alerts, startup at sign-in
-- Eight languages including English and Persian
-- Native Win32 windows, bundled fonts and a vector-rendered interface
-
-![Taskbar readout](docs/images/taskbar.png)
-
-[English guide](Guide-en.txt) · [راهنمای فارسی](Guide-fa.txt) · [Changelog](CHANGELOG.md)
-
-<details>
-<summary>Persian settings preview</summary>
-
-![Persian appearance settings](docs/images/settings-fa.png)
-
-</details>
-
-These screenshots are rendered by Navaa with sample traffic data.
+Open Ctrl+4. Read Guide-en.txt for privacy and opt-in services, sensor requirements, extension format and reporting limits. TASKS-fa.md tracks implemented scope and open work. TCP session sampling is optional and depends on Windows permissions. No remote dashboard listener is opened on the LAN.
 
 ## Building on Windows
 
-Target Windows 10 version 1703 or newer, including Windows 11, x64. The build uses Rust 1.89.0 and the locked windows-sys bindings. With Rust installed, open the x64 Developer Command Prompt with MSVC and the Windows SDK on PATH. Install NSIS 3.11 with amd64-unicode support to build the optional setup program. From the project directory run
+Target Windows 10 version 1703 or newer, including Windows 11, x64. The build uses a current stable Rust toolchain and the locked windows-sys bindings. With Rust installed, open the x64 Developer Command Prompt with MSVC and the Windows SDK on PATH. Install NSIS 3.11 with amd64-unicode support to build the optional setup program. From the project directory run
 
 ```bat
 cargo test --locked
@@ -46,11 +24,11 @@ cargo build --release --locked --target x86_64-pc-windows-msvc
 makensis /INPUTCHARSET UTF8 /DBIN=target\x86_64-pc-windows-msvc\release\navaa.exe setup.nsi
 ```
 
-The checked-in ICO is the build input. Running `cargo run --release --locked` on Linux regenerates it from the same vector mark as the dashboard. This command also writes PNG previews with synthetic counters for all seven screens in English and Persian. The sample data and PNG encoder are excluded from the Windows binary. The resource compiler is rc.exe for MSVC or windres for MinGW.
+The checked-in ICO is the build input. Running `cargo run --release --locked` on Linux regenerates it from the same vector mark as the dashboard. This command also writes PNG previews with synthetic counters for dashboard screens in English and Persian. The sample data and PNG encoder are excluded from the Windows binary. The resource compiler is rc.exe for MSVC or windres for MinGW.
 
 ## Cross-building from Linux
 
-The distributed EXE was compiled for x86_64-pc-windows-gnu with MinGW-w64 and Rust 1.89.0. Install MinGW-w64 GCC and binutils plus NSIS 3.11. Use a UTF-8 locale.
+The distributed EXE was compiled for x86_64-pc-windows-gnu with MinGW-w64 and a current stable Rust toolchain. Install MinGW-w64 GCC and binutils plus NSIS 3.11. Use a UTF-8 locale.
 
 ```sh
 rustup target add x86_64-pc-windows-gnu
@@ -60,7 +38,27 @@ cargo build --release --locked --target x86_64-pc-windows-gnu
 makensis -INPUTCHARSET UTF8 setup.nsi
 ```
 
-## Version 1.3.1
+## Version 1.7.0
+
+A single dashboard contains monitoring, reports, date filtering, TCP peers, diagnostics and settings. The shared renderer lives in src/ui/studio.rs. Hardware pages use Windows PDH samples from a background worker. The 24-hour series combines minute peaks and the last minute readings with missing intervals explicitly marked. See Guide-en.txt and Guide-fa.txt for controls and limitations. Setup adds a localized, optional desktop shortcut.
+
+Desktop QA should include a custom path, shortcut selected and unselected, upgrade and uninstall, numeric edits with both numeral sets, calendar conversion, tab navigation, cancellation, resuming after sleep and a machine without GPU counters.
+
+## Version 1.5.0
+
+Reports → Date range converts civil Solar Hijri and Gregorian dates, supports custom week boundaries and includes both dates in CSV. Storage keys stay Gregorian. The Persian new year uses the March break-year method of Kazimierz M. Borkowski. Tests cover daily round trips for 1900–2100 and specific Nowruz dates.
+
+Tools → Updates uses WinHTTP and the latest stable GitHub release of yasin1364/Navaa. Automatic checks are opt-in. Publish a stable vX.Y.Z release with Navaa-X.Y.Z-Setup-x64.exe and GitHub's SHA-256 asset digest. Only that exact repository path and filename are accepted. Metadata and asset are from the same trust source. This does not authenticate a publisher independently. The current build is unsigned. No installer is launched without user confirmation.
+
+On Windows, exercise manual and scheduled checks, offline handling, install confirmation, custom dates with Persian numerals, week start persistence after restart, and a range spanning Nowruz.
+
+## Version 1.4.0
+
+Right-click the tray icon or open Tools in the dashboard. Advanced configures device counters, Wi-Fi, mini graphs, thresholds, placement and gestures. New native dialogs have Persian and English labels with English fallback. See Guide-en.txt for collection and storage. The companion feature inventory is in NetSpeedTray-fa.md. Windows builds now require a C compiler for SQLite.
+
+Regression checks on Windows should include short shell flyouts, task switching, a borderless game held for more than 900 ms, Explorer restarts, display removal and mirrored taskbars. Repeat with hide-in-full-screen disabled. Test pause during a transfer and compare successive JSON exports. Use a test account for deletion checks.
+
+## Prior changes
 
 The optional Upload first switch on the Appearance page controls visual positions only. Data is stored and exported as download followed by upload. Both the Inter and system-font paths use the same order.
 
@@ -70,15 +68,15 @@ See Guide-en.txt and Guide-fa.txt for operating instructions. The translations.t
 
 * The dashboard and settings use tiny-skia and Rustybuzz with bundled subsets of Inter, Vazirmatn and Noto Sans CJK. The CJK subset covers UI strings. Some names supplied by the operating system may contain unsupported characters. The custom controls support keyboard navigation and do not implement Windows UI Automation.
 * The Inter taskbar display uses the same vector renderer. System fonts use a 3x GDI mask with downsampling. Dimensions follow the font and primary display DPI. The appearance theme and font selectors control the taskbar. The dashboard always uses its own dark palette. The two data colors also apply to the graph.
-* Reports use the current calendar hour, day, Monday-based week and month. The application saves up to 366 daily readings and the active day's hourly buckets. The stopwatch is independent of the totals.
-* The Connections page requests a local TCP table snapshot only while visible. It counts established connections by PID, without recording peers or attributing transferred byte counts to processes.
+* Reports use the current calendar hour, day, configurable week and configurable monthly cycle. The application saves up to 366 daily readings and the active day's hourly buckets. The stopwatch is independent of the totals.
+* Overview, Network and Connections refresh the local TCP table while visible. It counts established connections by PID, without recording peers or attributing transferred byte counts to processes.
 * No service, remote tracking, automatic disconnection or PC shutdown is included.
 
 ## Implementation and limits
 
 * src/core.rs owns per-interface counter deltas, formatting, settings, position clamping and pixel blending. Its tests run on any host.
 * src/win/system.rs uses GetIfTable2, GetSystemTimes and GlobalMemoryStatusEx. Automatic mode adds up active hardware adapters. When none are active the fallback uses a local routing-table lookup and then a single active adapter. Manual selection uses the interface GUID.
-* Values represent all traffic on these adapters, including local transfers. Day and session totals span adapter changes. The graph uses up to 60 samples. Idle time over 10 seconds clears the history and suppresses the instantaneous rate on the first new sample.
+* Values represent all traffic on these adapters, including local transfers. Day and session totals span adapter changes. The compact live graph uses up to 60 samples. Idle time over 10 seconds clears the history and suppresses the instantaneous rate on the first new sample.
 * src/win/draw.rs uses Win32 GDI and UpdateLayeredWindow. A non-activating overlay follows the main horizontal taskbar. It cannot reserve space among app icons. The tray geometry depends on Explorer window classes. The fallback uses a fixed inset, and a vertical taskbar uses the lower screen edge. Drag horizontally or use the position menu to make adjustments.
 * src/win/menu.rs and mod.rs implement the localized context menu, notification icon, single-instance handling and dashboard. A second launch opens the dashboard.
 * Setup asks for a writable directory. Settings and up to 366 recorded days of byte counts use HKCU\Software\NavaaSpeed. Startup uses the NavaaSpeed value under HKCU\Software\Microsoft\Windows\CurrentVersion\Run. The standalone EXE shares these preferences but registers startup only on request. Remove the installed version from Windows Settings. For standalone use, turn off startup before deleting the program.
@@ -92,7 +90,6 @@ See Guide-en.txt and Guide-fa.txt for operating instructions. The translations.t
 
 Compilation and portable unit tests do not exercise the interactive desktop checks.
 
+## 1.7 calendar data
 
-## License
-
-Released under the [MIT License](LICENSE). Bundled fonts and dependencies retain their original licenses. See [third-party notices](Notices.txt).
+The bundled date markers are for Solar Hijri 1405 only. They use the civil dates in the University of Tehran calendar distributed at https://www.avazehgostar.com/file/pdf/calendar_1405 . Additional years and local corrections can be provided in holidays.json. The marker denotes an observance and does not predict business closures.

@@ -54,3 +54,19 @@ LangString patherror ${LANG_JAPANESE} "書き込み可能なフォルダーを�
 LangString patherror ${LANG_RUSSIAN} "Выберите доступную для записи папку. Проверьте диск и права доступа."
 LangString patherror ${LANG_ARABIC} "اختر مجلدًا صالحًا للكتابة وتحقق من القرص والأذونات."
 LangString patherror ${LANG_FARSI} "پوشه‌ای قابل نوشتن انتخاب کنید. درایو و مجوز نوشتن در این مسیر را بررسی کنید."
+
+LangString desktoplink ${LANG_ENGLISH} "Create a desktop shortcut"
+
+LangString desktoplink ${LANG_FRENCH} "Créer un raccourci sur le bureau"
+
+LangString desktoplink ${LANG_GERMAN} "Desktopverknüpfung erstellen"
+
+LangString desktoplink ${LANG_SIMPCHINESE} "创建桌面快捷方式"
+
+LangString desktoplink ${LANG_JAPANESE} "デスクトップにショートカットを作成"
+
+LangString desktoplink ${LANG_RUSSIAN} "Создать ярлык на рабочем столе"
+
+LangString desktoplink ${LANG_ARABIC} "إنشاء اختصار على سطح المكتب"
+
+LangString desktoplink ${LANG_FARSI} "ایجاد میان‌بر روی دسکتاپ"

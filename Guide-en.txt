@@ -1,4 +1,48 @@
-﻿Navaa 1.3.1  |  Windows 10 (1703+) and 11, x64
+﻿Navaa 1.8.0  |  Windows 10 (1703+) and 11, x64
+
+Version 1.8
+
+Use Ctrl+4 → Apps → Start to request per-process Windows network events. The TCP + UDP mode groups send and receive metadata for IPv4 and IPv6, including short connections, without packet payloads. Counters can lag or lose events. A PID may replace an exited process name. On failure the ETW error is shown and the app attempts a sampled TCP fallback. In this mode UDP and short flows may be missed and new domestic discounts are not recorded. No automatic elevation. Stop before closing to end the session.
+
+Use automatic or physical adapter selection. Known VPN interfaces are grouped separately using type, name and local address. Selecting all adapters can double-count tunnels and disables new discounts. Unknown VPN types and traffic inside encrypted tunnels cannot always be attributed. Bundled prefixes are IR allocations from the RIPE NCC delegated file, 2026-12-23. These are geographic estimates. Replace with the provider's CIDRs in %LOCALAPPDATA%\Navaa\domestic.txt and restart. Changes apply to future classification. Non-matches can include LAN traffic. The shared domestic percentage defaults to 100. Only matched bytes on a selected non-tunnel adapter are discounted. The night rate is applied after that discount. The daily totals remain raw. In Plans click the cost tile to switch between prepaid and proportional pricing. Enter the overage price per decimal GB and actual invoice manually. Zero means no invoice. Bill CSV shows raw, domestic, weighted, calculated and actual amounts in bytes and IRR. Extra taxes or provider-specific rules can cause differences.
+
+Use More to select a solid sidebar or Windows Mica and Acrylic where supported. The Persian UI mirrors navigation and hit targets.
+
+Navaa Link 0.4.0 installs separately on Android. Use an already authorized USB debugging connection with a trusted PC and Android Platform Tools on PATH. Run Phone-Link.cmd and choose C, or run adb -d reverse tcp:18762 tcp:18762. Open Ctrl+4 → More → Phone link on the PC and Tools → Connect in Navaa Link. Enter the ten-digit session code. The optional browser API need not be enabled. Only speeds and today's totals are shared. Disconnect on both sides and choose D or run adb -d reverse --remove tcp:18762. Use one phone monitor at a time to avoid duplicate notifications.
+
+
+Version 1.7
+
+Ctrl+4 opens the data center. Ctrl+1/2/3 select Overview, Network and Hardware. Ctrl+F finds setting groups. Ctrl+B folds the sidebar. Ctrl+P pauses and F11 toggles full screen. Center edits apply immediately. Press Enter to commit numeric fields or Escape to cancel.
+
+Plans use three alternative profiles over the recorded adapter totals. Set the end date first if moving the start beyond the old end. Night hours exclude the end hour. Set 0 for free, 50 for half or 100 for full price. Usage bars open the calendar. Center exports cover all recorded days. Use Date range for filtered CSV. Automatic reports write the previous month under %LOCALAPPDATA%\Navaa\Reports at rollover or first run in the next month. More offers separate settings and history backups. Only a full history backup can replace the current database. Events, Wi-Fi totals and TCP sessions are separate.
+
+Quality uses optional ICMP for the gateway and two chosen IPv4 targets. Zero disables a destination. Timeouts may reflect filtering. Scores and recommendations are estimates. Confirm a manual transfer test for an HD streaming estimate. This sends generated data to speed.cloudflare.com (4 MB down, 1 MB up). Rates include request overhead. The DNS test asks 1.1.1.1, 8.8.8.8 and 9.9.9.9 for example.com three times each without changing settings. Devices optionally checks api.ipify.org every five minutes. Hardware data depends on available local sensors. The extended diagnostic list includes fan, drive lifetime and battery readings where available. Battery health uses full vs design capacity.
+
+With the Wi-Fi sensor enabled, WiFiUsage in the preferences key stores sampled adapter totals by network name. Identical names are grouped. Click a network to label it metered or unlimited. The label does not block traffic. Review %LOCALAPPDATA%\Navaa\events.log before sharing as it can include network names, outages and test results.
+
+
+Design supports dragging one speed card onto the other, independent fonts and sizes, and disabling tab animation. Appearance sets the two colors. Save up to six declarative JSON tiles in %LOCALAPPDATA%\Navaa\Plugins then click Reload. Delete a file to remove a tile. Choose download, upload, totalRate (bytes/s), today (bytes), cpu or ram (percent). Example speed.json
+{"name":"Combined","metric":"totalRate","factor":0.000008,"unit":"Mbps","warn":30}
+Optional %LOCALAPPDATA%\Navaa\holidays.json accepts Solar Hijri dates, for example {"1405/01/01":"Nowruz"}. Click Reload in Design. The 1405 Solar calendar is included. Local entries override matching dates.
+
+Local API is off by default. When enabled, other local processes can read http://127.0.0.1:18761/v1/status without authentication. The browser view at http://127.0.0.1:18761/ refreshes every three seconds. For an Android device already connected over trusted USB debugging, run adb reverse tcp:18761 tcp:18761 on the PC and open that address in the phone browser. Remove with adb reverse --remove tcp:18761 and disable the API when finished. This is a USB preview, independent of the Android application.
+
+Version 1.6
+
+Select Create a desktop shortcut during setup to add a shortcut for your account. The startup option is independent.
+Use the left sidebar to move between views. Overview combines network activity, device counters, usage and TCP counts. Network separates download and upload. Hardware shows live process CPU, private working set and approximate GPU use where counters are available. A dash means a reading is unavailable. The detailed process query is only active in the visible Hardware view. Enable GPU under Advanced → Sensors for recording while the window is hidden.
+Choose 60, 300 or 1,200 samples for recent readings. The 24-hour charts show peak speeds and the final hardware sample for each recorded local minute. Missing readings leave gaps. The headline values stay live. Rankings use current connections or process CPU, independent of chart duration.
+Enter numeric values or dates directly, then press Enter. Escape cancels the edit. Save commits staged preferences. Use the mouse wheel or arrows for paged results. File, color and confirmation dialogs use Windows controls.
+
+Calendar and updates
+Reports → Date range offers Gregorian and Solar Hijri dates, all seven week starts, today, week to date, month to date, previous month, year to date, last 30 days or an inclusive custom interval. Use YYYY/MM/DD with Latin, Persian or Arabic digits. Changing the calendar converts a valid custom interval. Save calendar and week commits preferences. Saturday is the default for Solar Hijri and Monday for Gregorian. The dashboard month respects the chosen billing day, clamped to the last day of the selected calendar month. The date range month always starts on day one. Range CSV includes both calendars and byte counts. Missing days are excluded.
+Tools → Updates offers manual and optional daily checks while running. The app contacts the public GitHub release API, downloads a newer stable installer and checks its length and SHA-256 against the release metadata. This is not a publisher signature. Setup requires confirmation and path selection. Portable users can choose View releases to download the ZIP instead. Automatic checks start disabled and retry hourly after errors.
+
+Version 1.4
+Right-click the tray icon or use Tools on the dashboard. Advanced controls graphs, colors by speed, monitor selection, free movement, gestures and counters. Save commits all preference tabs. Enhanced rendering uses Inter. Disable Hide in full screen for continuous display over full-screen apps. All adapters may double-count VPN traffic. Monthly totals and forecasts use the chosen cycle day, clamped to month end.
+Periodic ICMP is off by default. Once enabled, it probes the gateway or configured IPv4 about every three seconds. Network diagnostics sends 20 manual probes per destination, including the gateway when available alongside a custom destination. ICMP may be filtered. Remote addresses is a TCP snapshot. Wi-Fi details depend on Windows permissions and drivers. Temperature and power require an optional local LibreHardwareMonitor web server at 127.0.0.1:8085.
+Minute aggregates with hardware snapshots are retained for 30 days in %LOCALAPPDATA%\Navaa\history.sqlite3 and hourly byte totals indefinitely. Use Network diagnostics to export JSON before clearing minute, hourly and daily usage including today. The session counter continues. Uninstall may leave this database in place.
 
 Install and upgrade
 Choose a language and startup preference. Enter a new path, browse to an empty folder, or select the registered Navaa installation for an upgrade. Choosing a drive root or a populated parent proposes a Navaa subfolder. The installer creates missing directories after confirmation and checks write access. For protected locations, choose a folder your Windows account can write to. Check the full path and confirm to install. Silent setup is disabled. Updating in place keeps your monitoring preferences and history. If you switch directories, setup leaves the previous files in place and registers the new location. Use the current entry in Windows Settings to uninstall. Do not run an uninstaller from a previous folder after moving.
@@ -13,7 +57,7 @@ The preview updates on the taskbar. Save keeps your choices. Cancel or Escape di
 Dashboard
 Left-click the speeds or notification icon. Click tabs or use number keys 1 through 4. F10 opens settings. Use Tab to move, Enter to activate and Escape to dismiss a list or cancel changes. Drag the header to move the window. Escape closes the dashboard while sampling continues.
 1. Live shows the latest speeds and up to 60 readings. Hover over the graph to read both speeds at a sample. Optional smoothing averages the latest 3 or 5 samples on the taskbar only.
-2. Reports shows this hour, today, Monday through today and the current calendar month. The paired bars represent each hour of today. The month-end estimate uses the observed calendar-month total divided by elapsed calendar hours through the current hour, then extrapolated. It can underestimate usage when Navaa was off. The CSV button exports daily byte counts for up to 366 recorded dates.
+2. Reports shows this hour, today, start of week through today and the current billing cycle. The paired bars represent each hour of today. The month-end estimate uses the observed cycle total divided by elapsed cycle hours through the current hour, then extrapolated. It can underestimate usage when Navaa was off. The CSV button exports daily byte counts for up to 366 recorded dates.
 3. Stopwatch measures transferred bytes, average and peak sampled speeds over an interval. Stop holds the results. Start begins a new interval. Reset clears the timer only.
 4. Connections lists established IPv4/IPv6 TCP connection counts by process on the PC. Use the arrows for more pages. Protected processes may show only a PID. Counts are not per-app bytes. This view covers all adapters. UDP is excluded.
 

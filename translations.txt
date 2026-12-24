@@ -79,3 +79,23 @@ empty|No active TCP connections|Aucune connexion TCP active|Keine aktiven TCP-Ve
 back|Back|Retour|Zurück|返回|戻る|Назад|رجوع|بازگشت
 apply|Apply|Appliquer|Anwenden|应用|適用|Применить|تطبيق|اعمال
 upload_first|Upload first|Envoi en premier|Upload zuerst|优先显示上传|アップロードを先に表示|Сначала отдача|عرض الرفع أولًا|نمایش آپلود در ابتدا
+route|Windows route|Route Windows|Windows-Route|系统路由|Windows ルート|Маршрут Windows|مسار ويندوز|مسیر فعال ویندوز
+allnic|All adapters (includes virtual)|Toutes les cartes|Alle Adapter|所有网络适配器|全アダプター|Все адаптеры|كل المحوّلات|همهٔ کارت‌ها با مجازی
+advanced|Advanced|Avancé|Erweitert|高级|詳細|Дополнительно|متقدم|پیشرفته
+tools|Tools|Outils|Werkzeuge|工具|ツール|Инструменты|الأدوات|ابزارها
+hold|Pause monitoring|Suspendre|Pausieren|暂停监控|一時停止|Приостановить|إيقاف مؤقت|توقف موقت پایش
+continue|Resume monitoring|Reprendre|Fortsetzen|继续监控|再開|Продолжить|استئناف|ادامهٔ پایش
+inspect|Network diagnostics|Diagnostic réseau|Netzwerkdiagnose|网络诊断|ネットワーク診断|Диагностика сети|تشخيص الشبكة|عیب‌یابی شبکه
+hosts|Remote addresses|Adresses distantes|Remoteadressen|远程地址|接続先|Удалённые адреса|العناوين البعيدة|نشانی‌های مقصد
+updates|View releases|Voir les versions|Versionen öffnen|查看版本|リリース一覧|Список версий|الإصدارات|مشاهدهٔ نسخه‌ها
+dates|Date range|Période|Zeitraum|日期范围|期間|Период|الفترة|بازهٔ تاریخ
+checknow|Check for updates|Rechercher des mises à jour|Updates suchen|检查更新|更新を確認|Проверить обновления|التحقق من التحديثات|بررسی به‌روزرسانی
+auto_update|Automatic updates|Mises à jour automatiques|Automatische Updates|自动更新|自動更新|Автообновление|التحديث التلقائي|به‌روزرسانی خودکار
+update_menu|Updates|Mises à jour|Updates|更新|更新|Обновления|التحديثات|به‌روزرسانی
+overview|Overview|Aperçu|Überblick|概览|概要|Обзор|نظرة عامة|نمای کلی
+nettab|Network|Réseau|Netzwerk|网络|ネットワーク|Сеть|الشبكة|شبکه
+hardware|Hardware|Matériel|Hardware|硬件|ハードウェア|Оборудование|الأجهزة|سخت‌افزار
+monitor|Monitor|Suivi|Monitor|监控|モニター|Мониторинг|المراقبة|پایش
+historytab|History|Historique|Verlauf|历史|履歴|История|السجل|تاریخچه
+center|Data center|Analyse|Analyse|数据中心|データ|Аналитика|التحليلات|مرکز تحلیل
+events|Events|Événements|Ereignisse|事件|イベント|События|الأحداث|رویدادها
