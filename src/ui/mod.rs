@@ -4,14 +4,16 @@ mod canvas;
 mod icons;
 mod pages;
 mod prefs;
+mod studio;
 use crate::{core::*, i18n::*};
 pub use canvas::Canvas;
 use canvas::*;
 #[cfg(any(windows, test))]
 pub use prefs::{choose, items};
+pub use studio::*;
 use tiny_skia::*;
-pub const W: i32 = 680;
-pub const H: i32 = 594;
+pub const W: i32 = 872;
+pub const H: i32 = 620;
 const BG: u32 = 0x0f131c;
 const FG: u32 = 0xf2f6ff;
 const SUB: u32 = 0xa2aec4;
@@ -24,6 +26,9 @@ pub const MIN: u16 = 1;
 pub const CLOSE: u16 = 2;
 pub const PIN: u16 = 3;
 pub const SETTINGS: u16 = 4;
+pub const ADVANCED: u16 = 30;
+pub const TOOLS: u16 = 31;
+pub const DATES: u16 = 32;
 pub const CSV: u16 = 5;
 pub const TAB: u16 = 10;
 pub const START: u16 = 20;
@@ -53,6 +58,7 @@ impl Hit {
 }
 #[derive(Default)]
 pub struct Interaction {
+    pub desk: Desk,
     pub cursor: (f32, f32),
     pub focus: u16,
     pub pressed: u16,
@@ -76,7 +82,12 @@ impl Interaction {
             .hits
             .iter()
             .map(|e| e.id)
-            .filter(|&id| id != DRAG && id != BLOCK && (self.popup == 0 || id >= PICK))
+            .filter(|&id| {
+                id != DRAG
+                    && id != BLOCK
+                    && (self.popup == 0 || id >= PICK)
+                    && (self.desk.picker == 0 || (600..609).contains(&id))
+            })
             .collect();
         if ids.is_empty() {
             return;
@@ -215,111 +226,29 @@ impl Canvas {
             1,
         );
     }
-    fn header(&mut self, v: &Model, ui: &Interaction) {
-        let _ = self.hit(DRAG, [0., 0., 680., 66.]);
-        if v.settings {
-            self.control(CANCEL, "back", 39., 34., false);
-            self.text(69., 34., 340., v.t("settings"), 21., true, FG, 0);
-        } else {
-            self.logo(25., 18., 32.);
-            self.text(68., 34., 93., "Navaa", 21., true, FG, 0);
-            self.line(&[(152., 24.), (152., 44.)], 1., EDGE, 255);
-            let status = if v.meter.active.is_empty() { DIM } else { MINT };
-            self.dot(174., 34., 6.5, status, 26);
-            self.dot(174., 34., 3.3, status, 255);
-            self.text(187., 34., 312., &v.names(), 13., false, SUB, 0);
-            self.control(PIN, "pin", 535., 34., v.opt.pin);
-        }
-        self.line(&[(569.5, 25.), (569.5, 43.)], 1., EDGE, 240);
-        self.control(MIN, "min", 600., 34., false);
-        self.control(CLOSE, "close", 641., 34., false);
-        let (labels, icons, page): (&[&str], &[&str], usize) = if v.settings {
-            (
-                &["appearance", "general", "network"],
-                &["appearance", "general", "tcp"],
-                ui.pref_page,
-            )
-        } else {
-            (
-                &["live", "reports", "timer", "tcp"],
-                &["live", "reports", "timer", "tcp"],
-                v.page,
-            )
-        };
-        let area = [24., 70., 632., 46.];
-        self.rect(area, 13., 0x191f2c, 255);
-        self.stroke(&rr(24., 70., 632., 46., 13.), 1., 0x293041, 210);
-        let tw = 624. / labels.len() as f32;
-        for (i, &key) in labels.iter().enumerate() {
-            let l = 28. + tw * i as f32;
-            let on = i == page;
-            let b = [l, 74., tw, 38.];
-            let hot = self.hit(TAB + i as u16, b);
-            if on || hot {
-                self.rect(b, 10., if on { 0x23413f } else { 0x252e40 }, 255);
-            }
-            if on {
-                self.stroke(&rr(l, 74., tw, 38., 10.), 1., MINT, 52);
-            }
-            let col = if on {
-                MINT
-            } else if hot {
-                FG
-            } else {
-                SUB
-            };
-            let text = v.t(key);
-            let guess = (text.chars().count() as f32
-                * if v.opt.lang == 3 || v.opt.lang == 4 {
-                    13.
-                } else {
-                    7.1
-                }
-                + 26.)
-                .min(tw - 18.);
-            let cx = l + tw / 2.;
-            self.icon(icons[i], cx - guess / 2. + 8., 93., 18., col);
-            self.text(cx + 13., 93., guess - 21., text, 13.5, true, col, 1);
-        }
-    }
-    fn footer(&mut self, v: &Model) {
-        self.line(&[(25., 526.5), (655., 526.5)], 1., EDGE, 220);
-        for (j, (label, pct, icon, col)) in
-            [("CPU", v.cpu, "cpu", MINT), ("RAM", v.ram, "ram", LILAC)]
-                .into_iter()
-                .enumerate()
-        {
-            let x = 35. + j as f32 * 163.;
-            self.icon(icon, x, 559., 19., SUB);
-            self.text(x + 16., 559., 37., label, 12., true, SUB, 0);
-            self.rect([x + 55., 557., 45., 4.], 2., 0x30394b, 255);
-            if let Some(n) = pct {
-                self.rect([x + 55., 557., 45. * n as f32 / 100., 4.], 2., col, 255);
-            }
-            self.text(
-                x + 108.,
-                559.,
-                39.,
-                &pct.map(|n| format!("{n}%")).unwrap_or_else(|| "—".into()),
-                12.5,
-                true,
-                FG,
-                0,
-            );
-        }
-        self.btn(CSV, [374., 540., 134., 38.], "export", v.t("export"), false);
-        self.btn(
-            SETTINGS,
-            [520., 540., 136., 38.],
-            "settings",
-            v.t("settings"),
-            false,
-        );
+}
+pub fn virtual_width(collapsed: bool) -> i32 {
+    if collapsed {
+        736
+    } else {
+        W
     }
 }
+pub fn viewport(w: i32, h: i32, collapsed: bool) -> (i32, i32, i32, i32) {
+    let width = virtual_width(collapsed);
+    let scale = (w as f32 / width as f32).min(h as f32 / H as f32);
+    let a = ((width as f32 * scale) as i32).max(1);
+    let b = ((H as f32 * scale) as i32).max(1);
+    ((w - a) / 2, (h - b) / 2, a, b)
+}
 pub fn render(v: &Model, ui: &Interaction, w: u32, h: u32) -> Canvas {
-    let mut c = Canvas::new(w, h, w as f32 / W as f32);
+    let vw = virtual_width(ui.desk.hub.collapsed);
+    let mut c = Canvas::new(w, h, w as f32 / vw as f32);
+    c.rtl = v.opt.lang == 7;
     c.cursor = ui.cursor;
+    if c.rtl {
+        c.cursor.0 = vw as f32 - c.cursor.0;
+    }
     c.focus = ui.focus;
     c.pressed = ui.pressed;
     c.pix.fill(Color::from_rgba8(
@@ -328,28 +257,45 @@ pub fn render(v: &Model, ui: &Interaction, w: u32, h: u32) -> Canvas {
         BG as u8,
         255,
     ));
-    c.header(v, ui);
-    if v.settings {
-        c.settings(v, ui);
-    } else {
-        match v.page {
-            0 => c.live(v),
-            1 => c.reports(v),
-            2 => c.timer(v),
-            _ => c.tcp(v),
-        }
-        c.footer(v);
-    }
+    c.studio(v, ui);
     if let Some(h) = c.hits.iter().find(|h| h.id == c.focus && h.id != 0) {
         let [x, y, w, h] = h.b;
         c.stroke(&rr(x, y, w, h, 10.), 1.5, MINT, 244);
     }
     c.stroke(
-        &rr(0.5, 0.5, W as f32 - 1., H as f32 - 1., 13.),
+        &rr(0.5, 0.5, vw as f32 - 1., H as f32 - 1., 13.),
         1.,
         0x475167,
         140,
     );
+    if c.rtl {
+        for hit in &mut c.hits {
+            hit.b[0] = vw as f32 - hit.b[0] - hit.b[2];
+        }
+        for row in c.pix.pixels_mut().chunks_exact_mut(w as usize) {
+            row.reverse();
+        }
+    }
+    let hub = &ui.desk.hub;
+    if hub.cfg.theme == 1 || hub.cfg.theme == 2 && hub.light {
+        for p in c.pix.data_mut().chunks_exact_mut(4) {
+            let [r, g, b] = [p[0] as i32, p[1] as i32, p[2] as i32];
+            let avg = (r * 3 + g * 6 + b) / 10;
+            let target = if avg < 50 {
+                (215 + avg).min(254)
+            } else {
+                (259 - avg).clamp(22, 205)
+            };
+            let l = if r.max(g).max(b) - r.min(g).min(b) > 45 {
+                target.clamp(73, 144)
+            } else {
+                target
+            };
+            for k in 0..3 {
+                p[k] = (l + (p[k] as i32 - avg) * 3 / 4).clamp(0, 255) as u8;
+            }
+        }
+    }
     c
 }
 /// Compact Inter overlay, kept separate from the dashboard so it can be painted alone.
@@ -363,11 +309,21 @@ pub fn taskbar(
 ) -> Pixmap {
     let height = h as f32 / k;
     let row = height / if opt.two { 2. } else { 1. };
-    let px = (opt.size as f32).min(row * 0.83);
+    let fonts = m.style;
+    let size = |i: usize| {
+        if fonts[i + 2] == 0 {
+            opt.size as f32
+        } else {
+            (8 + fonts[i + 2]) as f32
+        }
+        .min(row * 0.83)
+    };
+    let px = size(0).max(size(1)).max((opt.size as f32).min(row * 0.83));
     let n = if opt.two { 1. } else { 2. };
     let sw = if opt.stats { px * 6.7 + 12. } else { 0. };
     let sector = px * if opt.units == 2 { 5.95 } else { 5.5 } + 29.;
-    let width = (sw + sector) * n;
+    let base = (sw + sector) * n;
+    let width = base + extras_width(opt) + m.added_width as f32;
     let mut c = Canvas::new((width * k).ceil() as u32, h, k);
     let (bg, fg, line) = if light {
         (0xf7f9ff, 0x202d40, 0xd2dbe8)
@@ -405,24 +361,155 @@ pub fn taskbar(
             );
         }
         let i = opt.order()[i];
+        let px = size(i);
         let x = sw * n + dx * sector;
         let mut col = opt.colors[i];
         if light && col == [MINT, LILAC][i] {
             col = [0x007563, 0x6942b7][i];
         }
-        c.icon(["down", "up"][i], x + 13., y, px + 4., col);
+        if opt.extra.arrows == 0 {
+            c.icon(["down", "up"][i], x + 13., y, px + 4., col);
+        } else {
+            let sign = if i == 0 { 1. } else { -1. };
+            let d = if opt.extra.arrows == 3 || opt.extra.arrows == 4 {
+                3.
+            } else {
+                4.6
+            };
+            let t = |z: f32| {
+                [
+                    (x + 13. - d, y + sign * (z - d * 0.65)),
+                    (x + 13., y + sign * (z + d * 0.7)),
+                    (x + 13. + d, y + sign * (z - d * 0.65)),
+                ]
+            };
+            if opt.extra.arrows == 5 {
+                c.line(&t(-2.6), 1.5, col, 255);
+                c.line(&t(2.6), 1.5, col, 255)
+            } else {
+                let mut path = PathBuilder::new();
+                let [a, b, d] = t(0.);
+                path.move_to(a.0, a.1);
+                path.line_to(b.0, b.1);
+                path.line_to(d.0, d.1);
+                path.close();
+                if let Some(p) = path.finish() {
+                    if opt.extra.arrows % 2 == 1 {
+                        c.fill(&p, &color(col, 255))
+                    } else {
+                        c.stroke(&p, 1.3, col, 255)
+                    }
+                }
+            }
+        }
         c.label(
             x + sector - 9.,
             y,
             sector - 31.,
-            &m.display(i, &opt),
+            &readout(m, i, &opt),
             px,
-            opt.weight,
+            if fonts[i] == 0 {
+                opt.weight
+            } else {
+                fonts[i] as u32 - 1
+            },
             col,
             2,
         );
     }
+    extras(&mut c, base, height, m, opt, fg);
     c.pix
+}
+pub fn readout(m: &Meter, i: usize, opt: &Options) -> String {
+    let s = m.display(i, opt);
+    if opt.extra.short {
+        s.replace("/s", "").replace(" ", "")
+    } else {
+        s
+    }
+}
+fn extras_width(o: Options) -> f32 {
+    (if o.extra.graph > 0 { 78. } else { 0. })
+        + (if o.extra.gpu || o.extra.cycle {
+            110.
+        } else {
+            0.
+        })
+        + (if o.extra.wifi { 172. } else { 0. })
+        + (if o.extra.ping { 58. } else { 0. })
+}
+fn extras(c: &mut Canvas, mut x: f32, h: f32, m: &Meter, o: Options, fg: u32) {
+    let cfg = o.extra;
+    if cfg.graph != 0 {
+        let alpha = (cfg.graph_alpha * 255 / 100) as u8;
+        for i in 0..2 {
+            let split = cfg.graph == 3;
+            let top = if split { i as f32 * h / 2. } else { 0. };
+            let height = if split { h / 2. } else { h };
+            let max = if cfg.scale > 0 {
+                cfg.scale as f64 * 125000.
+            } else {
+                m.history
+                    .iter()
+                    .map(|s| if split { s[i] } else { s[0].max(s[1]) })
+                    .fold(1., f64::max)
+            };
+            let mut points = vec![];
+            for (j, p) in m.history.iter().enumerate() {
+                let v = if cfg.graph == 1 {
+                    let start = j.saturating_sub(3);
+                    (start..=j).map(|k| m.history[k][i]).sum::<f64>() / (j - start + 1) as f64
+                } else {
+                    p[i]
+                };
+                points.push((
+                    x + 72. - (m.history.len() - 1 - j) as f32 * 1.12,
+                    top + height - 2. - (height - 4.) * (v / max).min(1.) as f32,
+                ));
+            }
+            if points.len() > 1 {
+                c.line(&points, 1.3, o.colors[i], alpha);
+            }
+        }
+        x += 78.;
+    }
+    if cfg.gpu || cfg.cycle {
+        let load = m.gpu[0]
+            .map(|v| format!("{v}%"))
+            .unwrap_or_else(|| "—".into());
+        let ram = m.gpu[1]
+            .map(|v| format!("{:.1} GiB", v as f64 / 1024.))
+            .unwrap_or_else(|| "—".into());
+        c.label(
+            x + 55.,
+            h / 2.,
+            106.,
+            &format!("GPU {load}  {ram}"),
+            10.,
+            1,
+            fg,
+            1,
+        );
+        x += 110.;
+    }
+    let width =
+        m.added_width as f32 + if cfg.wifi { 172. } else { 0. } + if cfg.ping { 58. } else { 0. };
+    if width > 0. {
+        c.label(
+            x + width / 2.,
+            h / 2.,
+            width - 9.,
+            if m.badges.is_empty() {
+                "—"
+            } else {
+                &m.badges
+            },
+            11.,
+            1,
+            fg,
+            1,
+        );
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -446,24 +533,35 @@ mod tests {
         };
         for lang in 0..8 {
             v.opt.lang = lang;
-            for i in 0..7usize {
-                v.page = i.min(3);
-                v.settings = i >= 4;
+            let at = |x: f32| if lang == 7 { W as f32 - x } else { x };
+            for i in 0..17usize {
+                v.page = i.min(9);
+                v.settings = i >= 10;
                 let mut ui = Interaction {
-                    pref_page: i.saturating_sub(4),
+                    pref_page: i.saturating_sub(10).min(3),
                     ..Interaction::default()
                 };
-                ui.hits = render(&v, &ui, 680, 594).hits;
-                assert_eq!(ui.at((639., 32.)), CLOSE);
-                assert_eq!(ui.at((70., 81.)), TAB);
-                if i == 4 {
-                    assert_eq!(ui.at((616., 481.)), UPLOAD_FIRST);
-                    assert_eq!(ui.at((108., 481.)), UPLOAD_FIRST);
+                ui.desk.section = i.saturating_sub(13);
+                ui.desk.period_dates(m.day);
+                ui.hits = render(&v, &ui, W as u32, H as u32).hits;
+                if matches!(i, 0 | 4 | 5) {
+                    assert_eq!(ui.at((at(797.), 85.)), SPAN + 3);
                 }
-                assert_eq!(
-                    ui.at((626., 562.)),
-                    if v.settings { APPLY } else { SETTINGS }
-                );
+                if i == 6 {
+                    assert_eq!(ui.at((at(782.), 570.)), 268);
+                }
+                if i == 13 {
+                    assert_eq!(ui.at((at(316.), 160.)), 301);
+                }
+                assert_eq!(ui.at((at(833.), 32.)), CLOSE);
+                assert_eq!(ui.at((at(70.), 94.)), NAV);
+                if i == 10 {
+                    assert_eq!(ui.at((at(808.), 481.)), UPLOAD_FIRST);
+                    assert_eq!(ui.at((at(300.), 481.)), UPLOAD_FIRST);
+                }
+                if v.settings {
+                    assert_eq!(ui.at((at(818.), 562.)), APPLY);
+                }
             }
         }
     }

@@ -233,7 +233,16 @@ impl Canvas {
     pub(super) fn reports(&mut self, v: &Model) {
         let m = v.meter;
         self.card(24., 134., 632., 203.);
-        self.text(49., 158., 159., v.t("reports"), 15., true, FG, 0);
+        self.text(
+            49.,
+            158.,
+            159.,
+            &crate::calendar::fmt(m.day, v.opt.extra.solar),
+            15.,
+            true,
+            FG,
+            0,
+        );
         self.column_titles(v, 158.);
         for (j, (key, n)) in [
             ("hour", m.hours[m.hour]),

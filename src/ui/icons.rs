@@ -27,14 +27,26 @@ impl Canvas {
             y + 22. * s,
         );
         p.line_to(x + 26. * s, y + 12. * s);
-        self.stroke(&p.finish().unwrap(), 3.1 * s, 0x092827, 255);
+        let p = p.finish().unwrap();
+        let p = if self.rtl {
+            p.transform(Transform::from_scale(-1., 1.).post_translate(2. * x + d, 0.))
+                .unwrap()
+        } else {
+            p
+        };
+        self.stroke(&p, 3.1 * s, 0x092827, 255);
     }
     pub fn icon(&mut self, key: &str, x: f32, y: f32, d: f32, col: u32) {
         let s = d / 24.;
         let w = s * 1.85;
         let a = x - 12. * s;
         let b = y - 12. * s;
-        let xy = |u: f32, v: f32| (a + s * u, b + s * v);
+        let flip = self.rtl
+            && matches!(
+                key,
+                "check" | "start" | "peak" | "pin" | "reset" | "timer" | "live" | "reports"
+            );
+        let xy = |u: f32, v: f32| (a + s * if flip { 24. - u } else { u }, b + s * v);
         let ln = |c: &mut Canvas, ps: &[(f32, f32)]| {
             c.line(
                 &ps.iter().map(|&(u, v)| xy(u, v)).collect::<Vec<_>>(),
@@ -57,34 +69,28 @@ impl Canvas {
                 ln(self, &[(6., 18.), (18., 6.)]);
             }
             "min" => ln(self, &[(5., 12.), (19., 12.)]),
-            "up" | "down" => {
-                let (tip, end, h) = if key == "down" {
-                    (20., 4., 13.)
-                } else {
-                    (4., 20., 11.)
+            "up" | "down" | "live" | "reports" | "export" => {
+                // Only compile-time, single-viewBox polyline assets are accepted.
+                let svg = match key {
+                    "up" => include_str!("assets/up.svg"),
+                    "down" => include_str!("assets/down.svg"),
+                    "live" => include_str!("assets/live.svg"),
+                    "reports" => include_str!("assets/reports.svg"),
+                    "export" => include_str!("assets/export.svg"),
+                    _ => return,
                 };
-                ln(self, &[(12., end), (12., tip)]);
-                ln(self, &[(5., h), (12., tip), (19., h)]);
-            }
-            "export" => {
-                ln(self, &[(4., 15.), (4., 20.), (20., 20.), (20., 15.)]);
-                ln(self, &[(12., 3.), (12., 15.)]);
-                ln(self, &[(7., 10.), (12., 15.), (17., 10.)]);
-            }
-            "live" => ln(
-                self,
-                &[
-                    (2., 12.),
-                    (6.5, 12.),
-                    (10., 3.5),
-                    (14.5, 20.5),
-                    (17.5, 12.),
-                    (22., 12.),
-                ],
-            ),
-            "reports" => {
-                for (u, t) in [(5., 12.), (12., 4.), (19., 8.)] {
-                    ln(self, &[(u, t), (u, 20.)]);
+                for line in svg.split("points=\"").skip(1) {
+                    let points: Vec<_> = line
+                        .split('"')
+                        .next()
+                        .unwrap_or_default()
+                        .split_whitespace()
+                        .filter_map(|p| {
+                            let (x, y) = p.split_once(',')?;
+                            Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?))
+                        })
+                        .collect();
+                    ln(self, &points);
                 }
             }
             "timer" => {

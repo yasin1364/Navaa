@@ -87,8 +87,10 @@ pub fn gradient(x: f32, y: f32, x2: f32, y2: f32, col: [(u32, u8); 2]) -> Paint<
     }
 }
 pub struct Canvas {
+    pub rtl: bool,
     pub pix: Pixmap,
     pub hits: Vec<Hit>,
+    pub dx: f32,
     pub k: f32,
     pub cursor: (f32, f32),
     pub focus: u16,
@@ -97,7 +99,9 @@ pub struct Canvas {
 impl Canvas {
     pub fn new(width: u32, height: u32, k: f32) -> Self {
         Self {
+            rtl: false,
             pix: Pixmap::new(width, height).unwrap(),
+            dx: 0.,
             k,
             hits: vec![],
             cursor: (-1., -1.),
@@ -108,6 +112,8 @@ impl Canvas {
     pub fn hit(&mut self, id: u16, b: [f32; 4]) -> bool {
         let h = Hit { id, b };
         let hot = h.contains(self.cursor) || self.focus == id;
+        let mut h = h;
+        h.b[0] += self.dx;
         self.hits.push(h);
         hot
     }
@@ -116,7 +122,7 @@ impl Canvas {
             path,
             paint,
             FillRule::Winding,
-            Transform::from_scale(self.k, self.k),
+            Transform::from_scale(self.k, self.k).post_translate(self.dx * self.k, 0.),
             None,
         )
     }
@@ -131,7 +137,7 @@ impl Canvas {
             path,
             &color(c, a),
             &st,
-            Transform::from_scale(self.k, self.k),
+            Transform::from_scale(self.k, self.k).post_translate(self.dx * self.k, 0.),
             None,
         )
     }
@@ -158,8 +164,8 @@ impl Canvas {
         self.fill(&PathBuilder::from_circle(x, y, r).unwrap(), &color(c, a));
     }
     pub fn card(&mut self, x: f32, y: f32, w: f32, h: f32) {
-        let path = rr(x, y, w, h, 17.);
-        self.rect([x, y + 4., w, h], 17., 0x000000, 24);
+        let path = rr(x, y, w, h, 10.);
+        self.rect([x, y + 2., w, h], 10., 0x000000, 17);
         self.fill(
             &path,
             &gradient(x, y, x + w, y + h, [(0x1b2130, 255), (0x151a26, 255)]),
@@ -199,6 +205,8 @@ impl Canvas {
         let cjk = s.chars().any(|v| matches!(v as u32, 0x3000..=0x9fff));
         let index = if cjk {
             4
+        } else if weight == 3 {
+            2
         } else if weight == 0 {
             5
         } else {
@@ -212,7 +220,7 @@ impl Canvas {
                 let mut value = String::new();
                 let mut run = String::new();
                 for ch in s.chars().chain(['\0']) {
-                    if ch.is_ascii() && ch != '\0' {
+                    if (ch.is_ascii() || matches!(ch,'۰'..='۹'|'٠'..='٩')) && ch != '\0' {
                         run.push(ch);
                         continue;
                     }
@@ -241,6 +249,9 @@ impl Canvas {
                 let mut b = UnicodeBuffer::new();
                 b.push_str(&text);
                 b.guess_segment_properties();
+                if arab {
+                    b.set_direction(rustybuzz::Direction::RightToLeft);
+                }
                 let shaped = rustybuzz::shape(face, &[], b);
                 let advance = shaped
                     .glyph_positions()
@@ -273,7 +284,17 @@ impl Canvas {
                 xpos += pos.x_advance as f32 * k;
             }
             if let Some(path) = p.finish() {
-                self.fill(&path, &color(col, 255));
+                // The outer layout is reflected. Restore the natural glyph direction within its box.
+                if self.rtl {
+                    let axis = 2. * (x - width * align as f32 / 2.) + width;
+                    if let Some(p) =
+                        path.transform(Transform::from_scale(-1., 1.).post_translate(axis, 0.))
+                    {
+                        self.fill(&p, &color(col, 255));
+                    }
+                } else {
+                    self.fill(&path, &color(col, 255));
+                }
             }
             width
         })
