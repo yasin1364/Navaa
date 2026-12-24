@@ -1,4 +1,27 @@
-# Navaa 1.8.0
+# Navaa — Internet Speed Meter for Windows
+
+**Free, open-source network speed monitor for Windows 10 and Windows 11.** Navaa (نوا) is a lightweight native Rust desktop utility that shows real-time download and upload speeds directly on the taskbar, monitors bandwidth usage and helps you understand network traffic without opening Task Manager.
+
+[Download Windows installer](https://github.com/yasin1364/Navaa/releases/latest) · [Portable version and source code](https://github.com/yasin1364/Navaa/releases) · [Android internet speed meter](https://github.com/yasin1364/Navaa-Android) · [راهنمای فارسی](Guide-fa.txt)
+
+## Key features
+
+- **Taskbar network speed meter:** live download and upload rates, configurable units, font, colors and layout.
+- **Bandwidth monitor and internet usage tracker:** live graphs, daily and monthly totals, custom date ranges, alerts and CSV export.
+- **Per-application network traffic:** optional TCP/UDP metadata monitoring where Windows permissions allow it, with TCP sampling fallback.
+- **Network diagnostics:** adapter selection, recognized VPN traffic separation and local connection information.
+- **Windows desktop integration:** tray controls, automatic startup, CPU/RAM readout, native dashboard and optional Mica/Acrylic effects.
+- **Persian support:** RTL layout, Gregorian and Solar Hijri calendar reports, configurable domestic traffic pricing estimates.
+
+## Download and install Navaa for Windows
+
+Visit the [Releases page](https://github.com/yasin1364/Navaa/releases/latest) for the x64 EXE installer or portable ZIP. Choose Setup to select an installation folder and optional desktop shortcut, or extract Portable and run Navaa without installation. Windows 10 (1703+) and Windows 11 x64 are the supported targets. Current release: **1.8.0**. The executable is unsigned; interactive Windows testing is pending.
+
+## نمایش سرعت اینترنت در ویندوز ۱۰ و ۱۱
+
+نوا یک برنامه رایگان و متن‌باز برای نمایش سرعت لحظه‌ای دانلود و آپلود اینترنت در تسک‌بار ویندوز است. با آن می‌توانید میزان مصرف اینترنت، ترافیک شبکه، مصرف روزانه و ماهانه و سرعت اتصال را بررسی کنید. گزارش‌های شمسی و میلادی، انتخاب ترتیب نمایش دانلود و آپلود، تنظیم رنگ و فونت، اجرای خودکار و نسخه پرتابل نیز در دسترس هستند. برای دانلود برنامه نمایش سرعت اینترنت ویندوز به [بخش انتشار نسخه‌ها](https://github.com/yasin1364/Navaa/releases/latest) مراجعه کنید. [نسخه اندروید نوا](https://github.com/yasin1364/Navaa-Android) نیز در مخزن جداگانه منتشر می‌شود.
+
+## Technical documentation and release notes
 
 [Downloads](https://github.com/yasin1364/Navaa/releases) · [Changelog](CHANGELOG.md) · [91-task checklist](TASKS-fa.md) · [Android companion](https://github.com/yasin1364/Navaa-Android)
 
