@@ -12,6 +12,14 @@ pub struct Link {
 }
 #[derive(Default)]
 pub struct Meter {
+    pub reset_day: u32,
+    pub solar: bool,
+    pub first: u32,
+    pub paused: bool,
+    pub badges: String,
+    pub added_width: u32,
+    pub style: [u8; 4],
+    pub gpu: [Option<u32>; 2],
     pub links: Vec<Link>,
     pub active: Vec<u128>,
     pub rates: [f64; 2],
@@ -45,7 +53,7 @@ impl Meter {
                 self.recent.truncate(365);
             }
             self.alert_mb = 0;
-            if day / 100 != self.day / 100 {
+            if crate::calendar::cycle(day, self.reset_day, self.solar) != self.start() {
                 self.month_alert = 0;
             }
             self.hours = [[0; 2]; 24];
@@ -62,7 +70,13 @@ impl Meter {
         self.rates = [0.; 2];
         self.valid = false;
         for a in &links {
-            let use_it = if choice != 0 {
+            let use_it = if choice == ALL {
+                true
+            } else if choice == ROUTED {
+                Some(a.id) == fallback
+            } else if choice == PHYSICAL {
+                a.hardware
+            } else if choice != 0 {
                 choice == a.id
             } else if hw {
                 a.hardware
@@ -112,6 +126,9 @@ impl Meter {
         self.valid_count = 0;
     }
     pub fn display(&self, i: usize, o: &Options) -> String {
+        if self.paused {
+            return "II".into();
+        }
         if !self.valid {
             return "—".into();
         }
@@ -121,6 +138,24 @@ impl Meter {
         } else {
             self.history.iter().rev().take(n).map(|p| p[i]).sum::<f64>() / n as f64
         };
+        if o.extra.fixed {
+            let val = if o.units == 1 {
+                v * 8. / 1e6
+            } else if o.units == 2 {
+                v / 1048576.
+            } else {
+                v / 1e6
+            };
+            let suffix = ["MB/s", "Mb/s", "MiB/s"][o.units as usize];
+            let dp = if o.precision == 2 {
+                0
+            } else if o.precision == 1 {
+                1
+            } else {
+                2
+            };
+            return format!("{val:.dp$} {suffix}");
+        }
         let factor = if o.units == 1 { 8. } else { 1. };
         let base = if o.units == 2 { 1024. } else { 1000. };
         if o.precision == 0 {
@@ -306,7 +341,7 @@ pub fn days_in_month(date: u32) -> u32 {
         _ => 31,
     }
 }
-fn ordinal(date: u32) -> u32 {
+pub fn ordinal(date: u32) -> u32 {
     let y = (date / 10000).max(1) - 1;
     let mut n = 365 * y + y / 4 - y / 100 + y / 400 + date % 100;
     for m in 1..(date / 100 % 100).min(13) {
@@ -315,18 +350,21 @@ fn ordinal(date: u32) -> u32 {
     n
 }
 impl Meter {
+    pub fn start(&self) -> u32 {
+        crate::calendar::cycle(self.day, self.reset_day, self.solar)
+    }
     pub fn period(&self, week: bool) -> [u64; 2] {
-        let monday = ordinal(self.day).saturating_sub(1) / 7;
+        let begin = if week {
+            crate::calendar::week(self.day, self.first)
+        } else {
+            ordinal(self.start())
+        };
         let mut out = self.today;
         for &(date, pair) in &self.recent {
             if date >= self.day {
                 continue;
             }
-            if if week {
-                ordinal(date).saturating_sub(1) / 7 == monday
-            } else {
-                date / 100 == self.day / 100
-            } {
+            if ordinal(date) >= begin {
                 for i in 0..2 {
                     out[i] = out[i].saturating_add(pair[i]);
                 }
@@ -339,8 +377,13 @@ impl Meter {
         v[0].saturating_add(v[1])
     }
     pub fn forecast(&self) -> u64 {
-        let elapsed = (self.day % 100).saturating_sub(1) as f64 + (self.hour as f64 + 1.) / 24.;
-        (self.monthly_total() as f64 * days_in_month(self.day) as f64 / elapsed) as u64
+        let start = self.start();
+        let elapsed =
+            ordinal(self.day).saturating_sub(ordinal(start)) as f64 + (self.hour as f64 + 1.) / 24.;
+        (self.monthly_total() as f64
+            * (ordinal(crate::calendar::next(start, self.reset_day, self.solar)) - ordinal(start))
+                as f64
+            / elapsed) as u64
     }
     pub fn monthly_warning(&self, gb: u32) -> u32 {
         let total = self.monthly_total();
@@ -365,6 +408,7 @@ pub const TICKS: [u32; 4] = [500, 1000, 2000, 3000];
 pub const SMOOTH: [u32; 3] = [1, 3, 5];
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Options {
+    pub extra: Extra,
     pub stats: bool,
     pub units: u32,
     pub interval: u32,
@@ -390,6 +434,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Self {
+            extra: Extra::default(),
             stats: false,
             units: 0,
             interval: 1000,
@@ -425,6 +470,7 @@ impl Options {
     }
     pub fn parse(s: &str) -> Self {
         let mut o = Self::default();
+        o.extra = Extra::parse(s);
         for p in s.split_whitespace() {
             let Some((k, v)) = p.split_once('=') else {
                 continue;
@@ -482,8 +528,8 @@ impl Options {
         o
     }
     pub fn encode(&self) -> String {
-        format!("skin=13 stats={} unit={} tick={} px={} theme={} pos={} nic={} lock={} hide={} panel={} face={} weight={} lang={} two={} down={} up={} monthly={} pin={} digits={} smooth={} limit={} upload_first={}",
-            self.stats as u8,self.units,self.interval,self.size,self.theme,self.offset,self.adapter,self.lock as u8,self.hide_full as u8,self.panel as u8,self.face,self.weight,self.lang,self.two as u8,self.colors[0],self.colors[1],self.monthly,self.pin as u8,self.precision,self.smooth,self.limit,self.upload_first as u8)
+        format!("skin=13 stats={} unit={} tick={} px={} theme={} pos={} nic={} lock={} hide={} panel={} face={} weight={} lang={} two={} down={} up={} monthly={} pin={} digits={} smooth={} limit={} upload_first={} {}",
+            self.stats as u8,self.units,self.interval,self.size,self.theme,self.offset,self.adapter,self.lock as u8,self.hide_full as u8,self.panel as u8,self.face,self.weight,self.lang,self.two as u8,self.colors[0],self.colors[1],self.monthly,self.pin as u8,self.precision,self.smooth,self.limit,self.upload_first as u8,self.extra.encode())
     }
 }
 
@@ -593,6 +639,7 @@ mod tests {
     #[test]
     fn options_roundtrip() {
         let x = Options {
+            extra: Extra::default(),
             stats: false,
             units: 2,
             interval: 500,
@@ -753,4 +800,314 @@ mod tests {
             (0, 3, 12, 5643, 2)
         );
     }
+}
+
+pub const ALL: u128 = u128::MAX;
+pub const ROUTED: u128 = ALL - 1;
+pub const PHYSICAL: u128 = ALL - 2;
+
+fn billing_date(month: u32, reset: u32) -> u32 {
+    month * 100 + reset.clamp(1, days_in_month(month * 100 + 1))
+}
+pub fn cycle_start(day: u32, reset: u32) -> u32 {
+    let month = day / 100;
+    let start = billing_date(month, reset);
+    if day >= start {
+        start
+    } else if month <= 100 {
+        0
+    } else {
+        billing_date(month - if month % 100 == 1 { 89 } else { 1 }, reset)
+    }
+}
+pub fn next_cycle(day: u32, reset: u32) -> u32 {
+    let month = day / 100;
+    billing_date(month + if month % 100 == 12 { 89 } else { 1 }, reset)
+}
+
+#[derive(Default)]
+pub struct Visibility {
+    candidate: Option<(usize, u64)>,
+    hidden: bool,
+}
+impl Visibility {
+    // Shell flyouts and transitions may cover the screen for just a few frames.
+    pub fn update(&mut self, full: usize, now: u64) -> bool {
+        if full == 0 {
+            self.candidate = None;
+            self.hidden = false
+        } else if let Some((id, since)) = self.candidate.filter(|v| v.0 == full) {
+            self.hidden = id != 0 && now.saturating_sub(since) >= 900;
+        } else {
+            self.candidate = Some((full, now));
+        }
+        self.hidden
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Extra {
+    pub solar: bool,
+    pub first: u32,
+    pub auto_update: bool,
+    pub graph: u32,
+    pub arrows: u32,
+    pub billing: u32,
+    pub level: bool,
+    pub mid: u32,
+    pub high: u32,
+    pub fixed: bool,
+    pub wifi: bool,
+    pub ping: bool,
+    pub gpu: bool,
+    pub free: bool,
+    pub y: i32,
+    pub screen: u32,
+    pub middle: u32,
+    pub opacity: u32,
+    pub scale: u32,
+    pub gap: i32,
+    pub short: bool,
+    pub cycle: bool,
+    pub public: bool,
+    pub target: u32,
+    pub medium_color: u32,
+    pub high_color: u32,
+    pub graph_alpha: u32,
+    pub mirror: bool,
+    pub thermal: bool,
+    pub fahrenheit: bool,
+    pub dbl: u32,
+    pub hover: bool,
+}
+impl Default for Extra {
+    fn default() -> Self {
+        Self {
+            solar: false,
+            first: 0,
+            auto_update: false,
+            graph: 0,
+            arrows: 0,
+            billing: 1,
+            level: false,
+            mid: 1,
+            high: 10,
+            fixed: false,
+            wifi: false,
+            ping: false,
+            gpu: false,
+            free: false,
+            y: 0,
+            screen: 0,
+            middle: 0,
+            opacity: 100,
+            scale: 0,
+            gap: 0,
+            short: false,
+            cycle: false,
+            public: false,
+            target: u32::from_be_bytes([1; 4]),
+            medium_color: 0xffbd55,
+            high_color: 0xff637e,
+            graph_alpha: 85,
+            mirror: false,
+            thermal: false,
+            fahrenheit: false,
+            dbl: 0,
+            hover: true,
+        }
+    }
+}
+impl Extra {
+    fn encode(self) -> String {
+        let Self {
+            solar,
+            first,
+            auto_update,
+            graph,
+            arrows,
+            billing,
+            level,
+            mid,
+            high,
+            fixed,
+            wifi,
+            ping,
+            gpu,
+            free,
+            y,
+            screen,
+            middle,
+            opacity,
+            scale,
+            gap,
+            short,
+            cycle,
+            public,
+            target,
+            medium_color,
+            high_color,
+            graph_alpha,
+            mirror,
+            thermal,
+            fahrenheit,
+            dbl,
+            hover,
+        } = self;
+        format!("solar={solar} first={first} auto_update={auto_update} graph={graph} arrows={arrows} billing={billing} level={level} mid={mid} high={high} fixed={fixed} wifi={wifi} ping={ping} gpu={gpu} free={free} y={y} screen={screen} middle={middle} opacity={opacity} scale={scale} gap={gap} short={short} cycle={cycle} public={public} target={target} medium_color={medium_color} high_color={high_color} graph_alpha={graph_alpha} mirror={mirror} thermal={thermal} fahrenheit={fahrenheit} dbl={dbl} hover={hover}")
+    }
+    fn parse(s: &str) -> Self {
+        let mut o = Self::default();
+        for (k, v) in s.split_whitespace().filter_map(|s| s.split_once('=')) {
+            let n = v.parse::<u32>().unwrap_or(0);
+            let yes = v == "true";
+            match k {
+                "solar" => o.solar = yes,
+                "first" => o.first = n.min(6),
+                "auto_update" => o.auto_update = yes,
+                "graph" => o.graph = n.min(3),
+                "arrows" => o.arrows = n.min(5),
+                "billing" => o.billing = n.clamp(1, 31),
+                "level" => o.level = yes,
+                "mid" => o.mid = n.clamp(1, 99999),
+                "high" => o.high = n.clamp(2, 100000),
+                "fixed" => o.fixed = yes,
+                "wifi" => o.wifi = yes,
+                "ping" => o.ping = yes,
+                "gpu" => o.gpu = yes,
+                "free" => o.free = yes,
+                "y" => o.y = v.parse::<i32>().unwrap_or(0).clamp(-40000, 40000),
+                "screen" => o.screen = n.min(63),
+                "middle" => o.middle = n.min(4),
+                "opacity" => o.opacity = n.clamp(30, 100),
+                "scale" => o.scale = n.min(100000),
+                "gap" => o.gap = v.parse::<i32>().unwrap_or(0).clamp(-4, 4),
+                "short" => o.short = yes,
+                "cycle" => o.cycle = yes,
+                "public" => o.public = yes,
+                "target" => o.target = n,
+                "medium_color" => o.medium_color = n.min(0xffffff),
+                "high_color" => o.high_color = n.min(0xffffff),
+                "mirror" => o.mirror = yes,
+                "thermal" => o.thermal = yes,
+                "fahrenheit" => o.fahrenheit = yes,
+                "dbl" => o.dbl = n.min(4),
+                "hover" => o.hover = yes,
+                "graph_alpha" => o.graph_alpha = n.clamp(10, 100),
+                _ => {}
+            }
+        }
+        o.high = o.high.max(o.mid + 1);
+        o
+    }
+}
+
+#[cfg(test)]
+mod extended_tests {
+    use super::*;
+    #[test]
+    fn visibility_debounce() {
+        let mut v = Visibility::default();
+        assert!(!v.update(44, 0));
+        assert!(!v.update(0, 300));
+        assert!(!v.update(33, 600));
+        assert!(!v.update(14, 1400));
+        assert!(v.update(14, 2400));
+        assert!(!v.update(0, 2450));
+    }
+    #[test]
+    fn cycle_rollover() {
+        assert_eq!(cycle_start(20260103, 20), 20251220);
+        assert_eq!(cycle_start(20240301, 31), 20240229);
+        assert_eq!(next_cycle(20240229, 31), 20240331);
+        let mut m = Meter {
+            day: 20260302,
+            reset_day: 31,
+            today: [2, 3],
+            ..Default::default()
+        };
+        m.load_recent("20260228 5 6;20260227 500 500");
+        assert_eq!(m.monthly_total(), 16);
+    }
+    #[test]
+    fn migrated_settings() {
+        let o = Options {
+            extra: Extra {
+                billing: 31,
+                solar: true,
+                first: 5,
+                auto_update: true,
+                graph: 2,
+                y: -300,
+                level: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert_eq!(Options::parse(&o.encode()), o);
+        assert_eq!(Options::parse("skin=13 lang=7").extra, Extra::default());
+    }
+    #[test]
+    fn network_modes() {
+        let mut m = Meter::default();
+        let links = vec![
+            Link {
+                id: 1,
+                hardware: true,
+                up: true,
+                ..Default::default()
+            },
+            Link {
+                id: 2,
+                preferred: true,
+                up: true,
+                ..Default::default()
+            },
+        ];
+        for (mode, want) in [(ROUTED, vec![2]), (ALL, vec![1, 2]), (PHYSICAL, vec![1])] {
+            m.update(links.clone(), mode, 1., 20261223);
+            assert_eq!(m.active, want)
+        }
+    }
+}
+
+pub fn tunnel_name(name: &str) -> bool {
+    let s = name.to_ascii_lowercase();
+    [
+        "wireguard",
+        "wintun",
+        "vpn",
+        "tap-windows",
+        "tailscale",
+        "zerotier",
+        "tun2socks",
+    ]
+    .iter()
+    .any(|k| s.contains(k))
+}
+#[test]
+fn no_double_charge() {
+    let sample = |n| {
+        vec![
+            Link {
+                id: 1,
+                up: true,
+                hardware: true,
+                bytes: [n, 0],
+                ..Default::default()
+            },
+            Link {
+                id: 2,
+                up: true,
+                preferred: true,
+                hardware: !tunnel_name("WireGuard Tunnel"),
+                bytes: [n, 0],
+                ..Default::default()
+            },
+        ]
+    };
+    let mut m = Meter::default();
+    m.update(sample(10), 0, 1., 20261224);
+    m.update(sample(50), 0, 1., 20261224);
+    assert_eq!(m.today, [40, 0]);
+    assert_eq!(m.active, vec![1]);
 }
